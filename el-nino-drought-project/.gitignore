@@ -27,6 +27,8 @@ data/raw/*
 !data/raw/climate/README.md
 
 data/processed/*
+!data/processed/dashboard/
+!data/processed/dashboard/dashboard_dataset.csv
 !data/processed/.gitkeep
 !data/processed/README.md
 
