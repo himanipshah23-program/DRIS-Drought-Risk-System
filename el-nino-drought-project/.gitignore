@@ -1,0 +1,52 @@
+# Python virtual environments & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+backend/venv/
+venv/
+ENV/
+env/
+.env
+
+# Node & Frontend
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ML Models & Datasets (Preserve directory structure via .gitkeep)
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/README.md
+!data/raw/climate/
+!data/raw/climate/README.md
+
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/README.md
+
+models/*
+!models/.gitkeep
+!models/README.md
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+
+# Local secrets
+backend/.env
+
+# Python/ML caches
+.ipynb_checkpoints/
+
+# Local data downloads
+data/raw/*.txt
+data/raw/*.csv
