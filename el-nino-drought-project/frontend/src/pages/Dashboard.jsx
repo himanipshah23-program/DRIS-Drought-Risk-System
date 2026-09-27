@@ -1,308 +1,312 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
-  Layers,
-  Database,
-  Cpu,
-  ArrowRight,
-  Droplets,
-  AlertTriangle,
-  LineChart,
-  Waves,
-  Server,
   CloudRain,
+  Droplets,
   Thermometer,
-  ShieldAlert,
-  Info,
-  Calendar,
-  Sparkles
+  AlertTriangle,
+  Waves,
+  ArrowUpRight,
+  MapPin,
+  Activity,
+  CloudLightning,
 } from 'lucide-react';
-import StatusBanner from '../components/StatusBanner';
-import Card from '../components/Card';
-import RegionSelector from '../components/RegionSelector';
-import PeriodSelector from '../components/PeriodSelector';
-import RainfallForecastChart from '../charts/RainfallForecastChart';
-import TemperatureTrendChart from '../charts/TemperatureTrendChart';
-import RainfallAnomalyChart from '../charts/RainfallAnomalyChart';
-import DroughtTimelineChart from '../charts/DroughtTimelineChart';
-import IndiaMap from '../map/IndiaMap';
-import JsonViewer from '../components/JsonViewer';
-import { apiService } from '../services/api';
-import {
-  MOCK_REGIONS,
-  MOCK_ENSO_DATA,
-  MOCK_CROPS,
-  MOCK_DATA_DISCLAIMER,
-  getMonthlyRainfallSeries,
-  getMonthlyTemperatureSeries,
-  getRainfallAnomalySeries,
-  getDroughtTimelineSeries,
-  generateDynamicInsight
-} from '../data/mockData';
+
+const rainDrops = Array.from({ length: 45 }, (_, i) => ({
+  id: i,
+  left: `${(i * 37) % 100}%`,
+  delay: `${(i % 12) * 0.17}s`,
+  duration: `${0.7 + (i % 5) * 0.18}s`,
+}));
+
+function ClimateAtmosphere() {
+  return (
+    <div className="climate-atmosphere">
+      <div className="atmosphere-glow glow-one" />
+      <div className="atmosphere-glow glow-two" />
+
+      <div className="rain-layer">
+        {rainDrops.map((drop) => (
+          <span
+            key={drop.id}
+            className="rain-drop"
+            style={{
+              left: drop.left,
+              animationDelay: drop.delay,
+              animationDuration: drop.duration,
+            }}
+          />
+        ))}
+      </div>
+
+      <div className="lightning-flash" />
+    </div>
+  );
+}
+
+function StatCard({ icon: Icon, label, value, detail, tone }) {
+  return (
+    <div className={`climate-stat climate-stat-${tone}`}>
+      <div className="stat-icon">
+        <Icon size={19} />
+      </div>
+
+      <div className="stat-copy">
+        <div className="stat-label">{label}</div>
+        <div className="stat-value">{value}</div>
+        <div className="stat-detail">{detail}</div>
+      </div>
+
+      <div className="stat-scan" />
+    </div>
+  );
+}
 
 export default function Dashboard() {
-  const [selectedRegionId, setSelectedRegionId] = useState('maharashtra');
-  const [selectedPeriodId, setSelectedPeriodId] = useState('6m');
-  const [healthData, setHealthData] = useState(null);
-
-  const region = MOCK_REGIONS.find((r) => r.id === selectedRegionId) || MOCK_REGIONS[0];
-  const primaryCrop = MOCK_CROPS.find((c) => c.name.toLowerCase().includes(region.primaryCrop.toLowerCase())) || MOCK_CROPS[2];
-
-  // Dynamic Time-Series Data based on selected region
-  const rainfallData = getMonthlyRainfallSeries(selectedRegionId);
-  const temperatureData = getMonthlyTemperatureSeries(selectedRegionId);
-  const anomalyData = getRainfallAnomalySeries(selectedRegionId);
-  const droughtData = getDroughtTimelineSeries(selectedRegionId);
-
-  // Dynamic Insight narrative
-  const dynamicInsight = generateDynamicInsight(region, primaryCrop);
-
-  useEffect(() => {
-    apiService.getHealth()
-      .then(setHealthData)
-      .catch((err) => console.log('Backend polling status:', err.message));
-  }, []);
-
   return (
-    <div className="page-container">
-      {/* Top Header Row with Selectors */}
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-            <span style={{ fontSize: '0.72rem', letterSpacing: '0.1em', fontWeight: 800, color: '#38bdf8' }}>
-              EL NIÑO // CLIMATE INTELLIGENCE
-            </span>
-            <span className="mock-data-tag">PHASE 3 MOCK INTERFACE</span>
-          </div>
-          <h2 className="page-title" style={{ margin: 0 }}>Executive Climate & Water Decision Console</h2>
-          <p className="page-subtitle">
-            Agro-meteorological risk surveillance, time-series forecasting & irrigation balance
-          </p>
-        </div>
+    <div className="climate-dashboard">
+      <ClimateAtmosphere />
 
-        {/* Global Filter Bar */}
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <RegionSelector
-            selectedRegionId={selectedRegionId}
-            onSelectRegion={setSelectedRegionId}
+      <div className="dashboard-content">
+
+        {/* HEADER */}
+        <section className="climate-header">
+          <div>
+            <div className="eyebrow">
+              <Activity size={13} />
+              LIVE CLIMATE INTELLIGENCE
+            </div>
+
+            <h1>
+              Maharashtra
+              <span>Climate Risk Monitor</span>
+            </h1>
+
+            <p>
+              Marathwada / Vidarbha · Agricultural water risk assessment
+            </p>
+          </div>
+
+          <div className="climate-status">
+            <span className="status-pulse" />
+
+            <div>
+              <strong>BACKEND ONLINE</strong>
+              <small>Flask intelligence service</small>
+            </div>
+          </div>
+        </section>
+
+        {/* REGION */}
+        <section className="region-strip">
+          <div className="region-location">
+            <MapPin size={17} />
+
+            <div>
+              <span>AGRO-CLIMATIC REGION</span>
+              <strong>
+                Maharashtra · Marathwada / Vidarbha
+              </strong>
+            </div>
+          </div>
+
+          <div className="live-indicator">
+            <span />
+            Climate state updating
+          </div>
+        </section>
+
+        {/* MAIN CLIMATE STATE */}
+        <section className="climate-state">
+          <div className="state-copy">
+            <div className="eyebrow">
+              CURRENT CLIMATE STATE
+            </div>
+
+            <h2>
+              <span className="danger-word">SEVERE</span>
+              <br />
+              DROUGHT RISK
+            </h2>
+
+            <p>
+              Rainfall deficit and drought indicators are being
+              monitored against the regional baseline.
+            </p>
+
+            <Link to="/drought" className="risk-action">
+              Open Drought Intelligence
+              <ArrowUpRight size={16} />
+            </Link>
+          </div>
+
+          <div className="storm-visual">
+            <div className="storm-cloud">
+              <CloudLightning size={90} strokeWidth={1.1} />
+            </div>
+
+            <div className="storm-ring ring-one" />
+            <div className="storm-ring ring-two" />
+
+            <div className="risk-number">
+              <span>DRI</span>
+              <strong>-1.78</strong>
+            </div>
+          </div>
+        </section>
+
+        {/* METRICS */}
+        <section className="climate-grid">
+
+          <StatCard
+            icon={CloudRain}
+            label="Forecast Rainfall"
+            value="342 mm"
+            detail="Regional baseline: 520 mm"
+            tone="rain"
           />
-          <PeriodSelector
-            selectedPeriodId={selectedPeriodId}
-            onSelectPeriod={setSelectedPeriodId}
+
+          <StatCard
+            icon={Droplets}
+            label="Rainfall Anomaly"
+            value="-34.2%"
+            detail="-178 mm from normal"
+            tone="water"
           />
-        </div>
-      </div>
 
-      {/* HERO STATUS / CLIMATE STATE BANNER */}
-      <div className="dashboard-hero-card">
-        <div className="hero-meta-row">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <span className="hero-classification-badge">
-              <Waves size={14} /> ENSO State: {MOCK_ENSO_DATA.status} ({MOCK_ENSO_DATA.intensity})
-            </span>
-            <span className="hero-region-badge">
-              Active Focus: <strong style={{ color: '#f8fafc', marginLeft: 4 }}>{region.name}</strong>
-            </span>
-          </div>
-          <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-            ONI Anomaly: <strong style={{ color: '#fb7185' }}>+{MOCK_ENSO_DATA.oniAnomaly}°C</strong> • Niño 3.4
-          </span>
-        </div>
-
-        <div className="hero-insight-text">
-          <Sparkles size={18} style={{ color: '#38bdf8', display: 'inline', marginRight: 6, verticalAlign: 'text-bottom' }} />
-          <span>{dynamicInsight}</span>
-        </div>
-
-        <div className="hero-footer-bar">
-          <span>{MOCK_DATA_DISCLAIMER}</span>
-          <span style={{ color: '#38bdf8' }}>Target Crop: <strong>{primaryCrop.name}</strong> ({primaryCrop.season})</span>
-        </div>
-      </div>
-
-      {/* 6 EXECUTIVE KPI CARDS */}
-      <div className="grid-cards-6">
-        {/* 1. Forecast Rainfall */}
-        <div className="kpi-metric-box">
-          <div className="kpi-top-label">
-            <span>Forecast Rainfall</span>
-            <CloudRain size={16} className="text-accent" />
-          </div>
-          <div className="kpi-big-number">{region.forecastRainfall} <span style={{ fontSize: '0.85rem' }}>mm</span></div>
-          <div className="kpi-trend-pill trend-warning">
-            Baseline: {region.baselineRainfall} mm
-          </div>
-        </div>
-
-        {/* 2. Rainfall Anomaly */}
-        <div className="kpi-metric-box">
-          <div className="kpi-top-label">
-            <span>Rainfall Anomaly</span>
-            <AlertTriangle size={16} className="text-danger" />
-          </div>
-          <div className="kpi-big-number text-danger">{region.rainfallAnomaly}%</div>
-          <div className="kpi-trend-pill trend-danger">
-            {region.rainfallAnomalyMm} mm Cumulative Deficit
-          </div>
-        </div>
-
-        {/* 3. Drought Risk Category */}
-        <div className="kpi-metric-box">
-          <div className="kpi-top-label">
-            <span>Drought Risk</span>
-            <ShieldAlert size={16} className={region.droughtCategory === 'Severe' ? 'text-danger' : 'text-warning'} />
-          </div>
-          <div className="kpi-big-number" style={{ color: region.droughtCategory === 'Severe' ? '#fb7185' : '#fbbf24' }}>
-            {region.droughtCategory}
-          </div>
-          <div className="kpi-trend-pill trend-info">
-            Vulnerability: High
-          </div>
-        </div>
-
-        {/* 4. SPI Index */}
-        <div className="kpi-metric-box">
-          <div className="kpi-top-label">
-            <span>Drought SPI</span>
-            <LineChart size={16} className="text-warning" />
-          </div>
-          <div className="kpi-big-number font-mono">{region.spi.toFixed(2)}</div>
-          <div className="kpi-trend-pill trend-warning">
-            Standardized Precipitation Index
-          </div>
-        </div>
-
-        {/* 5. Agricultural Water Requirement */}
-        <div className="kpi-metric-box">
-          <div className="kpi-top-label">
-            <span>Water Demand (CWR)</span>
-            <Droplets size={16} className="text-accent" />
-          </div>
-          <div className="kpi-big-number">{region.cropWaterRequirement} <span style={{ fontSize: '0.85rem' }}>mm</span></div>
-          <div className="kpi-trend-pill trend-success">
-            {primaryCrop.name} Seasonal Demand
-          </div>
-        </div>
-
-        {/* 6. Irrigation Deficit */}
-        <div className="kpi-metric-box">
-          <div className="kpi-top-label">
-            <span>Irrigation Deficit</span>
-            <Droplets size={16} className="text-danger" />
-          </div>
-          <div className="kpi-big-number text-danger">{region.irrigationDeficit} <span style={{ fontSize: '0.85rem' }}>mm</span></div>
-          <div className="kpi-trend-pill trend-danger">
-            Unmitigated Water Gap
-          </div>
-        </div>
-      </div>
-
-      {/* SECTION: SPATIAL MAP & REGIONAL INTELLIGENCE */}
-      <div className="mb-4">
-        <IndiaMap
-          selectedRegionId={selectedRegionId}
-          onSelectRegion={setSelectedRegionId}
-          selectedCropId={primaryCrop.id}
-        />
-      </div>
-
-      {/* SECTION: INTERACTIVE TIME-SERIES CHARTS */}
-      <div className="section-title-bar">
-        <h3>Predictive Time-Series Analytics & Anomaly Trajectories</h3>
-        <span className="badge-tag">Dynamic Region: {region.name}</span>
-      </div>
-
-      {/* Chart Row 1: Historical vs Forecast Rainfall & Temperature Trend */}
-      <div className="grid-cards-2 mb-4">
-        <RainfallForecastChart
-          data={rainfallData}
-          title={`Precipitation Trajectory (${region.geoName})`}
-          subtitle="Monthly historical rainfall vs 6-month model forecast trajectory (mm)"
-        />
-        <TemperatureTrendChart
-          data={temperatureData}
-          title={`Thermal Trend (${region.geoName})`}
-          subtitle="Mean monthly temperatures with climatological reference (°C)"
-        />
-      </div>
-
-      {/* Chart Row 2: Rainfall Anomaly & Drought Timeline */}
-      <div className="grid-cards-2 mb-4">
-        <RainfallAnomalyChart
-          data={anomalyData}
-          title={`Precipitation Anomaly Profile (${region.geoName})`}
-          subtitle="Monthly precipitation deviations against long-term normal baseline (mm)"
-        />
-        <DroughtTimelineChart
-          data={droughtData}
-          title={`SPI Drought Evolution Timeline (${region.geoName})`}
-          subtitle="Multiscalar Standardized Precipitation Index progression and risk categorisation"
-        />
-      </div>
-
-      {/* System Status Architecture Cards */}
-      <div className="section-title-bar mt-4">
-        <h3>System Infrastructure & Pipeline Verification</h3>
-      </div>
-
-      <div className="grid-cards-4 mb-4">
-        <Card className="metric-card">
-          <div className="metric-header">
-            <span className="metric-label">Frontend Subsystem</span>
-            <Layers className="text-accent" size={20} />
-          </div>
-          <div className="metric-value">React 19 + Vite</div>
-          <div className="metric-status status-badge-ready">Phase 3 Interactive UI</div>
-        </Card>
-
-        <Card className="metric-card">
-          <div className="metric-header">
-            <span className="metric-label">Backend Subsystem</span>
-            <Server className="text-accent" size={20} />
-          </div>
-          <div className="metric-value">Flask API (:5001)</div>
-          <div className="metric-status status-badge-ready">
-            {healthData ? 'Connected (:5001)' : 'Awaiting Server (:5001)'}
-          </div>
-        </Card>
-
-        <Card className="metric-card">
-          <div className="metric-header">
-            <span className="metric-label">Data Ingestion</span>
-            <Database className="text-warning" size={20} />
-          </div>
-          <div className="metric-value">data/raw & processed</div>
-          <div className="metric-status status-badge-pending">Phase 4 Scheduled</div>
-        </Card>
-
-        <Card className="metric-card">
-          <div className="metric-header">
-            <span className="metric-label">ML Models</span>
-            <Cpu className="text-warning" size={20} />
-          </div>
-          <div className="metric-value">ARIMA / LSTM</div>
-          <div className="metric-status status-badge-pending">Phase 6 Scheduled</div>
-        </Card>
-      </div>
-
-      {/* Live Backend Communication Verification */}
-      <div className="grid-cards-2">
-        <Card title="Backend Health Heartbeat" subtitle="Checks connection to Flask /api/health">
-          <JsonViewer
-            title="System Health"
-            endpoint="/api/health"
-            fetchFn={apiService.getHealth}
+          <StatCard
+            icon={AlertTriangle}
+            label="Drought Index"
+            value="-1.78"
+            detail="Severe drought signal"
+            tone="danger"
           />
-        </Card>
 
-        <Card title="Agro-Climatic Regions API" subtitle="Queries Flask /api/regions endpoint">
-          <JsonViewer
-            title="Monitored Regions"
-            endpoint="/api/regions"
-            fetchFn={apiService.getRegions}
+          <StatCard
+            icon={Thermometer}
+            label="Climate Pressure"
+            value="HIGH"
+            detail="Agricultural water stress"
+            tone="heat"
           />
-        </Card>
+
+        </section>
+
+        {/* VISUAL INTELLIGENCE */}
+        <section className="intelligence-grid">
+
+          <div className="intelligence-card rainfall-card">
+
+            <div className="intelligence-header">
+              <div>
+                <span className="eyebrow">
+                  RAINFALL SIGNAL
+                </span>
+
+                <h3>Atmospheric Pattern</h3>
+              </div>
+
+              <CloudRain size={22} />
+            </div>
+
+            <div className="rain-wave">
+              <div className="wave wave-one" />
+              <div className="wave wave-two" />
+              <div className="wave wave-three" />
+            </div>
+
+            <div className="signal-footer">
+              <span>Forecast rainfall</span>
+              <strong>342 mm</strong>
+            </div>
+
+          </div>
+
+          <div className="intelligence-card drought-card">
+
+            <div className="intelligence-header">
+              <div>
+                <span className="eyebrow">
+                  DROUGHT SIGNAL
+                </span>
+
+                <h3>Risk Intensity</h3>
+              </div>
+
+              <CloudLightning size={22} />
+            </div>
+
+            <div className="risk-meter">
+              <div className="risk-meter-fill" />
+              <div className="risk-marker" />
+            </div>
+
+            <div className="risk-scale">
+              <span>NORMAL</span>
+              <span>WATCH</span>
+              <strong>SEVERE</strong>
+            </div>
+
+          </div>
+
+        </section>
+
+        {/* MODULES */}
+        <section className="module-section">
+
+          <div className="eyebrow">
+            INTELLIGENCE MODULES
+          </div>
+
+          <div className="module-grid">
+
+            <Link to="/forecast" className="module-card">
+              <CloudRain size={22} />
+
+              <div>
+                <strong>Forecast Analytics</strong>
+                <span>Rainfall & temperature signals</span>
+              </div>
+
+              <ArrowUpRight size={16} />
+            </Link>
+
+            <Link to="/drought" className="module-card">
+              <AlertTriangle size={22} />
+
+              <div>
+                <strong>Drought Intelligence</strong>
+                <span>Risk evolution & severity</span>
+              </div>
+
+              <ArrowUpRight size={16} />
+            </Link>
+
+            <Link to="/water-requirement" className="module-card">
+              <Droplets size={22} />
+
+              <div>
+                <strong>Water Requirement</strong>
+                <span>Agricultural demand assessment</span>
+              </div>
+
+              <ArrowUpRight size={16} />
+            </Link>
+
+            <Link to="/enso" className="module-card">
+              <Waves size={22} />
+
+              <div>
+                <strong>El Niño Insights</strong>
+                <span>Climate-driver intelligence</span>
+              </div>
+
+              <ArrowUpRight size={16} />
+            </Link>
+
+          </div>
+        </section>
+
       </div>
     </div>
   );

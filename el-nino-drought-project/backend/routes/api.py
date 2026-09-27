@@ -25,6 +25,7 @@ def clean_records(df):
 
     return df.to_dict(orient="records")
 
+
 def filter_region(df):
     region = request.args.get("region", "").strip()
 
@@ -128,7 +129,6 @@ def climate():
         "drought_risk"
     ]
 
-    # Only request columns that actually exist in the dataset.
     columns = [c for c in columns if c in df.columns]
 
     return jsonify(clean_records(df[columns]))

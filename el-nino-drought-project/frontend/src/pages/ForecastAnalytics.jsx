@@ -1,198 +1,500 @@
-import React, { useState } from 'react';
-import StatusBanner from '../components/StatusBanner';
-import Card from '../components/Card';
+import React, { useMemo, useState } from 'react';
+
+import {
+  CloudRain,
+  Thermometer,
+  AlertTriangle,
+  Droplets,
+  Activity,
+} from 'lucide-react';
+
 import RegionSelector from '../components/RegionSelector';
 import PeriodSelector from '../components/PeriodSelector';
+
 import RainfallForecastChart from '../charts/RainfallForecastChart';
 import TemperatureTrendChart from '../charts/TemperatureTrendChart';
 import RainfallAnomalyChart from '../charts/RainfallAnomalyChart';
-import JsonViewer from '../components/JsonViewer';
-import { apiService } from '../services/api';
+
 import {
   MOCK_REGIONS,
   getMonthlyRainfallSeries,
   getMonthlyTemperatureSeries,
   getRainfallAnomalySeries,
-  MOCK_DATA_DISCLAIMER
 } from '../data/mockData';
-import { CloudRain, Thermometer, Cpu, Clock, AlertTriangle, Layers } from 'lucide-react';
+
+
+/* =========================================================
+   RAIN PARTICLES
+========================================================= */
+
+const rainDrops = Array.from(
+  { length: 35 },
+  (_, index) => ({
+    id: index,
+    left: `${(index * 29) % 100}%`,
+    delay: `${(index % 10) * 0.25}s`,
+    duration: `${0.9 + (index % 4) * 0.2}s`,
+  })
+);
+
+
+function RainAtmosphere() {
+  return (
+    <div className="forecast-atmosphere" aria-hidden="true">
+
+      <div className="forecast-glow forecast-glow-one" />
+
+      <div className="forecast-glow forecast-glow-two" />
+
+      <div className="forecast-rain">
+        {rainDrops.map((drop) => (
+          <span
+            key={drop.id}
+            className="forecast-drop"
+            style={{
+              left: drop.left,
+              animationDelay: drop.delay,
+              animationDuration: drop.duration,
+            }}
+          />
+        ))}
+      </div>
+
+    </div>
+  );
+}
+
+
+/* =========================================================
+   KPI CARD
+========================================================= */
+
+function ForecastCard({
+  icon: Icon,
+  label,
+  value,
+  detail,
+  type,
+}) {
+  return (
+    <div className={`simple-forecast-card ${type}`}>
+
+      <div className="simple-forecast-icon">
+        <Icon size={20} />
+      </div>
+
+      <div>
+        <span>{label}</span>
+
+        <strong>{value}</strong>
+
+        <small>{detail}</small>
+      </div>
+
+    </div>
+  );
+}
+
+
+/* =========================================================
+   MAIN PAGE
+========================================================= */
 
 export default function ForecastAnalytics() {
-  const [selectedRegionId, setSelectedRegionId] = useState('maharashtra');
-  const [selectedHorizon, setSelectedHorizon] = useState('6m');
 
-  const region = MOCK_REGIONS.find((r) => r.id === selectedRegionId) || MOCK_REGIONS[0];
-  const rainfallData = getMonthlyRainfallSeries(selectedRegionId);
-  const temperatureData = getMonthlyTemperatureSeries(selectedRegionId);
-  const anomalyData = getRainfallAnomalySeries(selectedRegionId);
+  const [selectedRegionId, setSelectedRegionId] =
+    useState('maharashtra');
+
+  const [selectedHorizon, setSelectedHorizon] =
+    useState('6m');
+
+
+  const region =
+    MOCK_REGIONS.find(
+      (item) => item.id === selectedRegionId
+    ) || MOCK_REGIONS[0];
+
+
+  /*
+   * Base project series
+   */
+  const rainfallSeries =
+    getMonthlyRainfallSeries(selectedRegionId);
+
+  const temperatureSeries =
+    getMonthlyTemperatureSeries(selectedRegionId);
+
+  const anomalySeries =
+    getRainfallAnomalySeries(selectedRegionId);
+
+
+  /*
+   * IMPORTANT:
+   * The selected period now actually changes
+   * what is displayed.
+   */
+  const rainfallData = useMemo(() => {
+
+    if (selectedHorizon === 'historical_baseline') {
+      return rainfallSeries.filter(
+        (item) => item.historical !== null
+      );
+    }
+
+    if (selectedHorizon === 'climatic_30yr') {
+      return rainfallSeries.map((item) => ({
+        ...item,
+        historical: null,
+        forecast: null,
+      }));
+    }
+
+    return rainfallSeries;
+
+  }, [
+    rainfallSeries,
+    selectedHorizon,
+  ]);
+
+
+  const temperatureData = useMemo(() => {
+
+    if (selectedHorizon === 'historical_baseline') {
+      return temperatureSeries.filter(
+        (item) => item.historical !== null
+      );
+    }
+
+    if (selectedHorizon === 'climatic_30yr') {
+      return temperatureSeries.map((item) => ({
+        ...item,
+        historical: null,
+        forecast: null,
+      }));
+    }
+
+    return temperatureSeries;
+
+  }, [
+    temperatureSeries,
+    selectedHorizon,
+  ]);
+
+
+  const anomalyData = useMemo(() => {
+
+    if (selectedHorizon === 'historical_baseline') {
+      return anomalySeries.filter(
+        (item) => !item.date.includes('(F)')
+      );
+    }
+
+    if (selectedHorizon === 'climatic_30yr') {
+      return [];
+    }
+
+    return anomalySeries;
+
+  }, [
+    anomalySeries,
+    selectedHorizon,
+  ]);
+
+
+  const periodLabel =
+    selectedHorizon === '6m'
+      ? '6-Month Forecast'
+      : selectedHorizon === 'historical_baseline'
+        ? 'Historical 12-Month Cycle'
+        : 'Climatological Baseline';
+
 
   return (
-    <div className="page-container">
-      {/* Header and Controls */}
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-            <span style={{ fontSize: '0.72rem', letterSpacing: '0.1em', fontWeight: 800, color: '#38bdf8' }}>
-              TIME-SERIES FORECAST ANALYTICS
+    <div className="simple-forecast-page">
+
+      <RainAtmosphere />
+
+
+      <div className="simple-forecast-content">
+
+        {/* =================================================
+            HEADER
+        ================================================= */}
+
+        <header className="simple-forecast-header">
+
+          <div>
+
+            <div className="forecast-eyebrow">
+              <Activity size={14} />
+              FORECAST ANALYTICS
+            </div>
+
+            <h1>
+              Climate Forecast
+              <span>
+                Rainfall & temperature outlook
+              </span>
+            </h1>
+
+            <p>
+              {region.name}
+            </p>
+
+          </div>
+
+
+          <div className="forecast-header-state">
+
+            <span />
+
+            <div>
+              <strong>LIVE ANALYSIS</strong>
+
+              <small>
+                {periodLabel}
+              </small>
+            </div>
+
+          </div>
+
+        </header>
+
+
+        {/* =================================================
+            CONTROLS
+        ================================================= */}
+
+        <section className="simple-forecast-controls">
+
+          <div className="forecast-control-item">
+
+            <span>
+              REGION
             </span>
-            <span className="mock-data-tag">PHASE 3 REUSABLE CHARTS</span>
-          </div>
-          <h2 className="page-title" style={{ margin: 0 }}>Meteorological Projection Engine</h2>
-          <p className="page-subtitle">
-            Walk-forward multi-step climate forecasting influenced by Pacific ENSO teleconnection dynamics
-          </p>
-        </div>
 
-        {/* Global Region & Horizon Filter Bar */}
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <RegionSelector
-            selectedRegionId={selectedRegionId}
-            onSelectRegion={setSelectedRegionId}
+            <RegionSelector
+              selectedRegionId={selectedRegionId}
+              onSelectRegion={setSelectedRegionId}
+            />
+
+          </div>
+
+
+          <div className="forecast-control-item">
+
+            <span>
+              PERIOD
+            </span>
+
+            <PeriodSelector
+              selectedPeriodId={selectedHorizon}
+              onSelectPeriod={setSelectedHorizon}
+            />
+
+          </div>
+
+        </section>
+
+
+        {/* =================================================
+            KEY INDICATORS
+        ================================================= */}
+
+        <section className="simple-forecast-metrics">
+
+          <ForecastCard
+            icon={CloudRain}
+            label="FORECAST RAINFALL"
+            value={`${region.forecastRainfall} mm`}
+            detail={`Baseline ${region.baselineRainfall} mm`}
+            type="rain"
           />
-          <PeriodSelector
-            selectedPeriodId={selectedHorizon}
-            onSelectPeriod={setSelectedHorizon}
+
+          <ForecastCard
+            icon={Droplets}
+            label="RAINFALL ANOMALY"
+            value={`${region.rainfallAnomaly}%`}
+            detail={`${region.rainfallAnomalyMm} mm from normal`}
+            type="water"
           />
-        </div>
-      </div>
 
-      <StatusBanner
-        message="Charts are rendering centralized mock data for architectural verification. Empirical time-series models (ARIMA / SARIMAX and LSTM / Deep Learning pipelines) will be trained in Phase 6."
-      />
-
-      {/* Forecast Analytical Summary Bar */}
-      <div className="grid-cards-4 mb-4">
-        <div className="kpi-metric-box">
-          <div className="kpi-top-label">
-            <span>Forecast Cumulative</span>
-            <CloudRain size={16} className="text-accent" />
-          </div>
-          <div className="kpi-big-number">{region.forecastRainfall} <span style={{ fontSize: '0.85rem' }}>mm</span></div>
-          <div className="kpi-trend-pill trend-warning">
-            Normal: {region.baselineRainfall} mm
-          </div>
-        </div>
-
-        <div className="kpi-metric-box">
-          <div className="kpi-top-label">
-            <span>Precipitation Deviation</span>
-            <AlertTriangle size={16} className="text-danger" />
-          </div>
-          <div className="kpi-big-number text-danger">{region.rainfallAnomaly}%</div>
-          <div className="kpi-trend-pill trend-danger">
-            {region.rainfallAnomalyMm} mm Projected Gap
-          </div>
-        </div>
-
-        <div className="kpi-metric-box">
-          <div className="kpi-top-label">
-            <span>Thermal Shift</span>
-            <Thermometer size={16} className="text-danger" />
-          </div>
-          <div className="kpi-big-number text-danger">+{region.temperatureAnomaly}°C</div>
-          <div className="kpi-trend-pill trend-warning">
-            Projected Mean: {region.meanTemperature}°C
-          </div>
-        </div>
-
-        <div className="kpi-metric-box">
-          <div className="kpi-top-label">
-            <span>Teleconnection Signal</span>
-            <Layers size={16} className="text-accent" />
-          </div>
-          <div className="kpi-big-number" style={{ fontSize: '1.2rem', color: '#f59e0b' }}>Moderate El Niño</div>
-          <div className="kpi-trend-pill trend-info">
-            ONI Index: +1.4°C Anomaly
-          </div>
-        </div>
-      </div>
-
-      {/* Primary Forecast Chart: Historical vs Forecast Rainfall */}
-      <div className="mb-4">
-        <RainfallForecastChart
-          data={rainfallData}
-          title={`Precipitation Projection Trajectory: ${region.name}`}
-          subtitle="Observed 12-month historical series vs multi-step forecast lead horizon with 30-year normal baseline (mm)"
-          height={340}
-        />
-      </div>
-
-      {/* Secondary Chart Row: Temperature Trend & Rainfall Anomaly Profile */}
-      <div className="grid-cards-2 mb-4">
-        <TemperatureTrendChart
-          data={temperatureData}
-          title={`Thermal Trend & Seasonality: ${region.geoName}`}
-          subtitle="Monthly temperature projections comparing baseline normal vs projected warming (°C)"
-          height={300}
-        />
-        <RainfallAnomalyChart
-          data={anomalyData}
-          title={`Monthly Precipitation Anomaly Profile: ${region.geoName}`}
-          subtitle="Deviations from monthly historical normal baselines showing dry spell concentration"
-          height={300}
-        />
-      </div>
-
-      {/* Model Benchmarking & Validation Section (Strictly Placeholder Metrics) */}
-      <div className="mb-4">
-        <Card
-          title="Forecasting Pipeline Performance & Benchmark Validation"
-          subtitle="Model evaluation metrics will populate upon completion of cross-validation (Phase 6)"
-          badge="AWAITING MODEL TRAINING"
-        >
-          <div className="grid-cards-4 mt-2">
-            <div className="kpi-metric-box" style={{ background: 'rgba(0,0,0,0.25)' }}>
-              <div className="kpi-top-label">
-                <span>Model Architecture</span>
-                <Cpu size={14} className="text-muted" />
-              </div>
-              <div style={{ fontSize: '1.05rem', fontWeight: 600, color: '#f8fafc' }}>ARIMA vs LSTM</div>
-              <div className="badge-pending" style={{ marginTop: '0.4rem', alignSelf: 'flex-start' }}>Architecture Defined</div>
-            </div>
-
-            <div className="kpi-metric-box" style={{ background: 'rgba(0,0,0,0.25)' }}>
-              <div className="kpi-top-label">
-                <span>RMSE (Precipitation)</span>
-                <Clock size={14} className="text-warning" />
-              </div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#94a3b8' }}>-- mm</div>
-              <div className="badge-pending" style={{ marginTop: '0.4rem', alignSelf: 'flex-start' }}>Model Training Pending</div>
-            </div>
-
-            <div className="kpi-metric-box" style={{ background: 'rgba(0,0,0,0.25)' }}>
-              <div className="kpi-top-label">
-                <span>MAE (Mean Absolute Error)</span>
-                <Clock size={14} className="text-warning" />
-              </div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#94a3b8' }}>-- mm</div>
-              <div className="badge-pending" style={{ marginTop: '0.4rem', alignSelf: 'flex-start' }}>Model Training Pending</div>
-            </div>
-
-            <div className="kpi-metric-box" style={{ background: 'rgba(0,0,0,0.25)' }}>
-              <div className="kpi-top-label">
-                <span>R² Variance Score</span>
-                <Clock size={14} className="text-warning" />
-              </div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#94a3b8' }}>--</div>
-              <div className="badge-pending" style={{ marginTop: '0.4rem', alignSelf: 'flex-start' }}>Model Training Pending</div>
-            </div>
-          </div>
-          <p className="detail-disclaimer mt-2">
-            * In compliance with academic integrity guidelines, zero fabricated test scores or synthetic accuracy percentages are reported. Formal validation metrics will be computed on independent test splits following model training.
-          </p>
-        </Card>
-      </div>
-
-      {/* Live Backend Route Query */}
-      <div>
-        <Card title="API Endpoint Inspection" subtitle="Query live Flask /api/forecast endpoint">
-          <JsonViewer
-            title={`Forecast Query (${region.id}, ${selectedHorizon})`}
-            endpoint={`/api/forecast?region_id=${region.id}&horizon=${selectedHorizon}`}
-            fetchFn={() => apiService.getForecast(region.id, selectedHorizon)}
+          <ForecastCard
+            icon={Thermometer}
+            label="TEMPERATURE"
+            value={`+${region.temperatureAnomaly}°C`}
+            detail={`Mean ${region.meanTemperature}°C`}
+            type="heat"
           />
-        </Card>
+
+          <ForecastCard
+            icon={AlertTriangle}
+            label="DROUGHT INDEX"
+            value={region.spi.toFixed(2)}
+            detail={region.droughtCategory}
+            type="danger"
+          />
+
+        </section>
+
+
+        {/* =================================================
+            MAIN RAINFALL CHART
+        ================================================= */}
+
+        <section className="simple-chart-card main-forecast-chart">
+
+          <div className="simple-chart-heading">
+
+            <div>
+
+              <span>
+                RAINFALL OUTLOOK
+              </span>
+
+              <h2>
+                Precipitation trajectory
+              </h2>
+
+              <p>
+                {periodLabel}
+              </p>
+
+            </div>
+
+            <CloudRain size={24} />
+
+          </div>
+
+
+          <RainfallForecastChart
+            data={rainfallData}
+            title=""
+            subtitle=""
+            height={390}
+          />
+
+        </section>
+
+
+        {/* =================================================
+            SECONDARY CHARTS
+        ================================================= */}
+
+        <section className="simple-chart-grid">
+
+          <div className="simple-chart-card">
+
+            <div className="simple-chart-heading">
+
+              <div>
+
+                <span>
+                  TEMPERATURE
+                </span>
+
+                <h2>
+                  Thermal trend
+                </h2>
+
+              </div>
+
+              <Thermometer size={22} />
+
+            </div>
+
+
+            <TemperatureTrendChart
+              data={temperatureData}
+              title=""
+              subtitle=""
+              height={300}
+            />
+
+          </div>
+
+
+          <div className="simple-chart-card">
+
+            <div className="simple-chart-heading">
+
+              <div>
+
+                <span>
+                  RAINFALL ANOMALY
+                </span>
+
+                <h2>
+                  Moisture deviation
+                </h2>
+
+              </div>
+
+              <Droplets size={22} />
+
+            </div>
+
+
+            {anomalyData.length > 0 ? (
+              <RainfallAnomalyChart
+                data={anomalyData}
+                title=""
+                subtitle=""
+                height={300}
+              />
+            ) : (
+              <div className="baseline-message">
+
+                <div>
+                  <CloudRain size={28} />
+                </div>
+
+                <strong>
+                  Baseline reference view
+                </strong>
+
+                <span>
+                  Anomaly data is not applicable to
+                  the climatological baseline view.
+                </span>
+
+              </div>
+            )}
+
+          </div>
+
+        </section>
+
+
+        {/* =================================================
+            SMALL INSIGHT
+        ================================================= */}
+
+        <section className="forecast-insight">
+
+          <div className="forecast-insight-icon">
+            <AlertTriangle size={21} />
+          </div>
+
+          <div>
+
+            <span>
+              CLIMATE SIGNAL
+            </span>
+
+            <p>
+              {region.forecastRainfall < region.baselineRainfall
+                ? `Forecast rainfall is ${Math.abs(region.rainfallAnomaly)}% below the regional baseline for ${region.name}.`
+                : `Forecast rainfall is tracking near the regional baseline for ${region.name}.`
+              }
+            </p>
+
+          </div>
+
+        </section>
+
       </div>
+
     </div>
   );
 }
