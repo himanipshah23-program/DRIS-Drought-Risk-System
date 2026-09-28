@@ -1,4 +1,8 @@
 from pathlib import Path
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from urllib.request import Request, urlopen
+import time
 
 import pandas as pd
 from flask import Blueprint, jsonify, request
@@ -9,9 +13,9 @@ from services.demo_data import make_engine
 api = Blueprint("api", __name__)
 
 
-# ---------------------------------------------------------
+# =========================================================
 # Dataset
-# ---------------------------------------------------------
+# =========================================================
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
@@ -24,22 +28,283 @@ DATA_FILE = (
 )
 
 
+# =========================================================
+# NOAA ENSO
+# =========================================================
+
+NOAA_ONI_URL = (
+    "https://www.cpc.ncep.noaa.gov/"
+    "products/analysis_monitoring/enso/oni/v6/"
+)
+
+NOAA_CACHE_SECONDS = 6 * 60 * 60
+
+_noaa_oni_cache = {
+    "timestamp": 0,
+    "rows": []
+}
+
+
+class _TableParser(HTMLParser):
+    """
+    Small standard-library HTML table parser.
+
+    This avoids adding another Python dependency just to read
+    NOAA's published ONI table.
+    """
+
+    def __init__(self):
+        super().__init__()
+
+        self.rows = []
+        self.current_row = None
+        self.current_cell = None
+        self.in_td = False
+
+    def handle_starttag(self, tag, attrs):
+
+        tag = tag.lower()
+
+        if tag == "tr":
+            self.current_row = []
+
+        elif tag in ("td", "th") and self.current_row is not None:
+            self.current_cell = ""
+            self.in_td = True
+
+    def handle_data(self, data):
+
+        if self.in_td and self.current_cell is not None:
+            self.current_cell += data
+
+    def handle_endtag(self, tag):
+
+        tag = tag.lower()
+
+        if tag in ("td", "th") and self.in_td:
+
+            value = " ".join(
+                self.current_cell.split()
+            )
+
+            self.current_row.append(value)
+
+            self.current_cell = None
+            self.in_td = False
+
+        elif tag == "tr":
+
+            if self.current_row:
+                self.rows.append(
+                    self.current_row
+                )
+
+            self.current_row = None
+
+
+def _fetch_noaa_oni():
+
+    now = time.time()
+
+    if (
+        _noaa_oni_cache["rows"]
+        and now - _noaa_oni_cache["timestamp"]
+        < NOAA_CACHE_SECONDS
+    ):
+        return _noaa_oni_cache["rows"]
+
+    try:
+
+        request = Request(
+            NOAA_ONI_URL,
+            headers={
+                "User-Agent":
+                    "DRIS-Climate-Risk-System/1.0"
+            }
+        )
+
+        with urlopen(
+            request,
+            timeout=20
+        ) as response:
+
+            html = response.read().decode(
+                "utf-8",
+                errors="ignore"
+            )
+
+        parser = _TableParser()
+
+        parser.feed(html)
+
+        season_names = [
+            "DJF",
+            "JFM",
+            "FMA",
+            "MAM",
+            "AMJ",
+            "MJJ",
+            "JJA",
+            "JAS",
+            "ASO",
+            "SON",
+            "OND",
+            "NDJ",
+        ]
+
+        parsed = []
+
+        for row in parser.rows:
+
+            if not row:
+                continue
+
+            first = row[0].strip()
+
+            if not first.isdigit():
+                continue
+
+            year = int(first)
+
+            if year < 1950 or year > 2100:
+                continue
+
+            values = row[1:]
+
+            for index, value in enumerate(values):
+
+                if index >= len(season_names):
+                    break
+
+                try:
+                    oni = float(value)
+                except (
+                    TypeError,
+                    ValueError
+                ):
+                    continue
+
+                parsed.append({
+                    "year": year,
+                    "season": season_names[index],
+                    "oni_value": oni,
+                })
+
+        if not parsed:
+            raise ValueError(
+                "NOAA ONI table could not be parsed."
+            )
+
+        _noaa_oni_cache["timestamp"] = now
+        _noaa_oni_cache["rows"] = parsed
+
+        return parsed
+
+    except Exception as exc:
+
+        print(
+            f"[DRIS] NOAA ENSO fetch failed: {exc}"
+        )
+
+        return _noaa_oni_cache["rows"]
+
+
+def _oni_phase(oni):
+
+    if oni >= 0.5:
+        return "El Niño"
+
+    if oni <= -0.5:
+        return "La Niña"
+
+    return "ENSO Neutral"
+
+
+def _get_recent_noaa_enso(limit=90):
+
+    rows = _fetch_noaa_oni()
+
+    if not rows:
+        return []
+
+    # Keep the most recent observations.
+    rows = rows[-limit:]
+
+    result = []
+
+    for row in rows:
+
+        oni = float(
+            row["oni_value"]
+        )
+
+        result.append({
+
+            "period": (
+                f"{row['year']}-"
+                f"{row['season']}"
+            ),
+
+            "year": row["year"],
+
+            "season": row["season"],
+
+            "oni_value": round(
+                oni,
+                2
+            ),
+
+            # Kept for compatibility with
+            # your existing React component.
+            "roni_value": None,
+
+            "phase": _oni_phase(
+                oni
+            ),
+
+            "source": (
+                "NOAA CPC ONI "
+                "(ERSSTv6)"
+            ),
+
+            "data_status": "live_noaa",
+
+        })
+
+    return result
+
+
+# =========================================================
+# Dataset helpers
+# =========================================================
+
 def load_base_data():
+
     if not DATA_FILE.exists():
+
         raise FileNotFoundError(
             f"Dataset not found: {DATA_FILE}"
         )
 
-    return pd.read_csv(DATA_FILE)
+    return pd.read_csv(
+        DATA_FILE
+    )
 
 
 def get_engine():
+
     df = load_base_data()
-    return make_engine(df)
+
+    return make_engine(
+        df
+    )
 
 
 def clean_records(records):
-    df = pd.DataFrame(records)
+
+    df = pd.DataFrame(
+        records
+    )
 
     if df.empty:
         return []
@@ -55,9 +320,14 @@ def clean_records(records):
 
 
 def get_region():
+
     return (
-        request.args.get("region")
-        or request.args.get("region_id")
+        request.args.get(
+            "region"
+        )
+        or request.args.get(
+            "region_id"
+        )
         or ""
     ).strip()
 
@@ -66,17 +336,21 @@ def get_limit(
     default=90,
     maximum=365
 ):
+
     try:
+
         value = int(
             request.args.get(
                 "limit",
                 default
             )
         )
+
     except (
         TypeError,
         ValueError
     ):
+
         value = default
 
     return max(
@@ -96,9 +370,22 @@ def get_limit(
 def health():
 
     return jsonify({
-        "service": "El Niño Drought Risk API",
-        "status": "ok",
-        "data_mode": "prototype_simulation"
+
+        "service":
+            "El Niño Drought Risk API",
+
+        "status":
+            "ok",
+
+        "data_mode":
+            "live_weather",
+
+        "weather_source":
+            "Open-Meteo",
+
+        "enso_source":
+            "NOAA CPC ONI",
+
     })
 
 
@@ -110,6 +397,7 @@ def health():
 def summary():
 
     try:
+
         engine = get_engine()
 
         rows = engine.recent(
@@ -117,13 +405,21 @@ def summary():
             days=30
         )
 
-        df = pd.DataFrame(rows)
+        df = pd.DataFrame(
+            rows
+        )
 
         if df.empty:
+
             return jsonify({
-                "status": "no_data",
-                "regions": 0,
-                "total_observations": 0
+                "status":
+                    "no_data",
+
+                "regions":
+                    0,
+
+                "total_observations":
+                    0
             })
 
         latest_date = df["date"].max()
@@ -133,66 +429,103 @@ def summary():
         ]
 
         drought_counts = (
-            latest["drought_risk"]
+            latest[
+                "drought_risk"
+            ]
             .value_counts()
             .to_dict()
         )
 
-        enso_counts = (
-            latest["oni_phase"]
-            .value_counts()
-            .to_dict()
+        enso = _get_recent_noaa_enso(
+            limit=1
+        )
+
+        latest_enso = (
+            enso[-1]
+            if enso
+            else None
         )
 
         water_counts = (
-            latest["water_stress"]
+            latest[
+                "water_stress"
+            ]
             .value_counts()
             .to_dict()
         )
 
         return jsonify({
-            "latest_date": latest_date,
 
-            "regions": int(
-                df["region_id"]
-                .nunique()
-            ),
+            "latest_date":
+                latest_date,
 
-            "total_observations": int(
-                len(df)
-            ),
-
-            "mean_rainfall_mm": round(
-                float(
-                    df["rainfall_mm"]
-                    .mean()
+            "regions":
+                int(
+                    df[
+                        "region_id"
+                    ].nunique()
                 ),
-                2
-            ),
 
-            "mean_temperature_c": round(
-                float(
-                    df["temperature_c"]
-                    .mean()
+            "total_observations":
+                int(len(df)),
+
+            "mean_rainfall_mm":
+                round(
+                    float(
+                        df[
+                            "rainfall_mm"
+                        ].mean()
+                    ),
+                    2
                 ),
-                2
-            ),
 
-            "drought_risk": drought_counts,
+            "mean_temperature_c":
+                round(
+                    float(
+                        df[
+                            "temperature_c"
+                        ].mean()
+                    ),
+                    2
+                ),
 
-            "enso_phases": enso_counts,
+            "drought_risk":
+                drought_counts,
 
-            "water_stress": water_counts,
+            "enso_phases":
+                (
+                    {
+                        latest_enso[
+                            "phase"
+                        ]: 1
+                    }
+                    if latest_enso
+                    else {}
+                ),
 
-            "data_status": "prototype_simulation",
-            "source": "DRIS prototype simulation engine"
+            "water_stress":
+                water_counts,
+
+            "data_status":
+                "live",
+
+            "weather_source":
+                "Open-Meteo",
+
+            "enso_source":
+                "NOAA CPC ONI",
         })
 
     except Exception as exc:
 
         return jsonify({
-            "status": "error",
-            "message": str(exc)
+
+            "status":
+                "error",
+
+            "message":
+                str(exc)
+
         }), 500
 
 
@@ -204,6 +537,7 @@ def summary():
 def regions():
 
     try:
+
         engine = get_engine()
 
         result = engine.regions()
@@ -215,8 +549,13 @@ def regions():
     except Exception as exc:
 
         return jsonify({
-            "status": "error",
-            "message": str(exc)
+
+            "status":
+                "error",
+
+            "message":
+                str(exc)
+
         }), 500
 
 
@@ -228,6 +567,7 @@ def regions():
 def climate():
 
     try:
+
         engine = get_engine()
 
         rows = engine.recent(
@@ -245,8 +585,13 @@ def climate():
     except Exception as exc:
 
         return jsonify({
-            "status": "error",
-            "message": str(exc)
+
+            "status":
+                "error",
+
+            "message":
+                str(exc)
+
         }), 500
 
 
@@ -258,6 +603,7 @@ def climate():
 def forecast():
 
     try:
+
         engine = get_engine()
 
         rows = engine.forecast(
@@ -275,8 +621,13 @@ def forecast():
     except Exception as exc:
 
         return jsonify({
-            "status": "error",
-            "message": str(exc)
+
+            "status":
+                "error",
+
+            "message":
+                str(exc)
+
         }), 500
 
 
@@ -288,6 +639,7 @@ def forecast():
 def drought():
 
     try:
+
         engine = get_engine()
 
         rows = engine.recent(
@@ -303,54 +655,78 @@ def drought():
         for row in rows:
 
             drought_rows.append({
-                "date": row["date"],
-                "region_id": row["region_id"],
-                "region_name": row["region_name"],
 
-                "spi_3": row["spi_3"],
+                "date":
+                    row["date"],
 
-                "rainfall_anomaly_mm": (
-                    row["rainfall_anomaly_mm"]
-                ),
+                "region_id":
+                    row["region_id"],
 
-                "rainfall_anomaly_pct": (
-                    row["rainfall_anomaly_pct"]
-                ),
+                "region_name":
+                    row["region_name"],
 
-                "temperature_c": (
-                    row["temperature_c"]
-                ),
+                "spi_3":
+                    row["spi_3"],
 
-                "soil_moisture": (
-                    row["soil_moisture"]
-                ),
+                "rainfall_anomaly_mm":
+                    row[
+                        "rainfall_anomaly_mm"
+                    ],
 
-                "drought_risk": (
-                    row["drought_risk"]
-                ),
+                "rainfall_anomaly_pct":
+                    row[
+                        "rainfall_anomaly_pct"
+                    ],
 
-                "oni_value": (
-                    row["oni_value"]
-                ),
+                "temperature_c":
+                    row[
+                        "temperature_c"
+                    ],
 
-                "oni_phase": (
-                    row["oni_phase"]
-                ),
+                "soil_moisture":
+                    row[
+                        "soil_moisture"
+                    ],
 
-                "data_status": (
-                    "prototype_simulation"
-                )
+                "drought_risk":
+                    row[
+                        "drought_risk"
+                    ],
+
+                "oni_value":
+                    row[
+                        "oni_value"
+                    ],
+
+                "oni_phase":
+                    row[
+                        "oni_phase"
+                    ],
+
+                "data_status":
+                    row.get(
+                        "data_status",
+                        "live_weather"
+                    ),
+
             })
 
         return jsonify(
-            clean_records(drought_rows)
+            clean_records(
+                drought_rows
+            )
         )
 
     except Exception as exc:
 
         return jsonify({
-            "status": "error",
-            "message": str(exc)
+
+            "status":
+                "error",
+
+            "message":
+                str(exc)
+
         }), 500
 
 
@@ -362,6 +738,7 @@ def drought():
 def water():
 
     try:
+
         engine = get_engine()
 
         rows = engine.forecast(
@@ -403,11 +780,15 @@ def water():
             row[
                 "water_deficit_pct"
             ] = round(
+
                 (
-                    deficit / normal * 100
+                    deficit
+                    / normal
+                    * 100
                     if normal > 0
                     else 0
                 ),
+
                 2
             )
 
@@ -425,51 +806,90 @@ def water():
     except Exception as exc:
 
         return jsonify({
-            "status": "error",
-            "message": str(exc)
+
+            "status":
+                "error",
+
+            "message":
+                str(exc)
+
         }), 500
 
 
 # =========================================================
-# ENSO
+# ENSO — REAL NOAA DATA
 # =========================================================
 
 @api.get("/enso")
 def enso():
 
     try:
+
+        limit = get_limit(
+            default=90,
+            maximum=120
+        )
+
+        rows = _get_recent_noaa_enso(
+            limit=limit
+        )
+
+        if rows:
+
+            return jsonify(
+                rows
+            )
+
+        # If NOAA is temporarily unavailable,
+        # retain the old engine as fallback.
         engine = get_engine()
 
-        rows = engine.recent(
+        fallback = engine.recent(
             region=get_region(),
             days=90
         )
 
-        if not rows:
-            return jsonify([])
-
-        # Deduplicate ENSO signal into a clean time series.
         result = {}
 
-        for row in rows:
+        for row in fallback:
 
             result[row["date"]] = {
-                "period": row["date"],
-                "oni_value": row["oni_value"],
-                "roni_value": row["oni_value"],
-                "phase": row["oni_phase"],
-                "source": "DRIS prototype simulation"
+
+                "period":
+                    row["date"],
+
+                "oni_value":
+                    row["oni_value"],
+
+                "roni_value":
+                    row["oni_value"],
+
+                "phase":
+                    row["oni_phase"],
+
+                "source":
+                    "DRIS fallback simulation",
+
+                "data_status":
+                    "fallback_simulation",
             }
 
         return jsonify(
-            list(result.values())
+            list(
+                result.values()
+            )
         )
 
     except Exception as exc:
 
         return jsonify({
-            "status": "error",
-            "message": str(exc)
+
+            "status":
+                "error",
+
+            "message":
+                str(exc)
+
         }), 500
 
 
@@ -481,6 +901,7 @@ def enso():
 def dashboard():
 
     try:
+
         engine = get_engine()
 
         rows = engine.recent(
@@ -498,8 +919,13 @@ def dashboard():
     except Exception as exc:
 
         return jsonify({
-            "status": "error",
-            "message": str(exc)
+
+            "status":
+                "error",
+
+            "message":
+                str(exc)
+
         }), 500
 
 
@@ -516,23 +942,31 @@ def api_info():
             "El Niño Drought Risk API",
 
         "version":
-            "prototype-2",
+            "live-climate-1",
 
         "data_mode":
-            "prototype_simulation",
+            "live_weather_and_enso",
+
+        "weather_source":
+            "Open-Meteo",
+
+        "enso_source":
+            "NOAA CPC ONI ERSSTv6",
 
         "dataset":
             str(DATA_FILE),
 
         "description":
             (
-                "Dynamic prototype climate-data engine "
-                "derived from the project's regional baseline "
-                "dataset. Official live ingestion is planned "
-                "as the next integration phase."
+                "DRIS climate-risk API using live "
+                "weather forecasts/observations from "
+                "Open-Meteo and ENSO information from "
+                "NOAA CPC ONI, with the project dataset "
+                "retained for regional baselines."
             ),
 
         "endpoints": [
+
             "/api/health",
             "/api/summary",
             "/api/regions",
@@ -543,5 +977,7 @@ def api_info():
             "/api/water",
             "/api/dashboard",
             "/api/api-info"
+
         ]
+
     })

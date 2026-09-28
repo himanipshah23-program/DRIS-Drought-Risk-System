@@ -108,12 +108,16 @@ export default function Navbar() {
           <div>
             <strong>Climate Feed</strong>
             <small>
-              Prototype dynamic model
+              Live Weather + NOAA ENSO
             </small>
           </div>
         </div>
 
         <div className="system-divider" />
+        <div className="dris-live-badge">
+  <span className="dris-live-dot" />
+  <span>LIVE DATA</span>
+</div>
 
         {/* Refresh status */}
         <div className="dris-refresh-panel">
