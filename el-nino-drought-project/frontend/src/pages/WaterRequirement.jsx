@@ -23,11 +23,93 @@ import {
 } from 'lucide-react';
 
 const SEASONS = [
-  { id: 'kharif', label: 'Kharif · Monsoon' },
-  { id: 'rabi', label: 'Rabi · Winter' },
-  { id: 'zaid', label: 'Zaid · Summer' },
-  { id: 'annual', label: 'Annual Cycle' },
+  {
+    id: 'kharif',
+    label: 'Kharif Season (Monsoon / Autumn)',
+  },
+  {
+    id: 'rabi',
+    label: 'Rabi Season (Winter / Spring)',
+  },
+  {
+    id: 'zaid',
+    label: 'Zaid Season (Summer / Inter-crop)',
+  },
+  {
+    id: 'annual',
+    label: 'Annual / Full Cycle',
+  },
 ];
+
+function applySeasonProfile(rows, season) {
+  const profile =
+    SEASON_PROFILES[season] ||
+    SEASON_PROFILES.annual;
+
+  return rows.map((row) => {
+    const predictedBase =
+      Number(row.predicted_rainfall_mm) || 0;
+
+    const normalBase =
+      Number(row.normal_rainfall_mm) || 0;
+
+    const predicted =
+      predictedBase * profile.predictedFactor;
+
+    const normal =
+      normalBase * profile.normalFactor;
+
+    const deficit = Math.max(
+      normal - predicted,
+      0
+    );
+
+    const waterDeficitPct =
+      normal > 0
+        ? (deficit / normal) * 100
+        : 0;
+
+    const irrigation =
+      deficit * 0.75;
+
+    let waterStress = 'Normal';
+
+    if (waterDeficitPct >= 50) {
+      waterStress = 'Severe';
+    } else if (waterDeficitPct >= 30) {
+      waterStress = 'High';
+    } else if (waterDeficitPct >= 15) {
+      waterStress = 'Moderate';
+    } else if (waterDeficitPct >= 5) {
+      waterStress = 'Low';
+    }
+
+    return {
+      ...row,
+
+      predicted_rainfall_mm:
+        Number(predicted.toFixed(2)),
+
+      normal_rainfall_mm:
+        Number(normal.toFixed(2)),
+
+      forecast_rainfall_deficit_mm:
+        Number(deficit.toFixed(2)),
+
+      water_deficit_pct:
+        Number(waterDeficitPct.toFixed(2)),
+
+      irrigation_requirement_proxy_mm:
+        Number(irrigation.toFixed(2)),
+
+      water_stress: waterStress,
+
+      analysis_season: season,
+    };
+  });
+}
+  
+
 
 function WaterAtmosphere() {
   return (
@@ -144,25 +226,98 @@ export default function WaterRequirement() {
   }, []);
 
   useEffect(() => {
-    if (!selectedRegion) return;
+  if (!selectedRegion) return;
 
-    async function loadWater() {
-      try {
-        setLoading(true);
-        setError('');
+  async function loadWater() {
+    try {
+      setLoading(true);
+      setError('');
 
-        const data = await getWaterData(selectedRegion);
-        setWater(data);
-      } catch (err) {
-        console.error(err);
-        setError(err.message || 'Unable to load water data.');
-      } finally {
-        setLoading(false);
-      }
+      const data = await getWaterData(selectedRegion);
+
+      const seasonFactor = {
+        kharif: 1.18,
+        rabi: 0.62,
+        zaid: 0.78,
+        annual: 1.00,
+      }[selectedSeason] || 1.00;
+
+      const seasonalData = data.map((row) => {
+        const predictedBase =
+          Number(row.predicted_rainfall_mm) || 0;
+
+        const normalBase =
+          Number(row.normal_rainfall_mm) || 0;
+
+        const predicted =
+          predictedBase * seasonFactor;
+
+        const normal =
+          normalBase * seasonFactor;
+
+        const deficit = Math.max(
+          normal - predicted,
+          0
+        );
+
+        const waterDeficitPct =
+          normal > 0
+            ? (deficit / normal) * 100
+            : 0;
+
+        const irrigation =
+          deficit * 0.75;
+
+        let stress = 'Normal';
+
+        if (waterDeficitPct >= 50) {
+          stress = 'Severe';
+        } else if (waterDeficitPct >= 30) {
+          stress = 'High';
+        } else if (waterDeficitPct >= 15) {
+          stress = 'Moderate';
+        } else if (waterDeficitPct >= 5) {
+          stress = 'Low';
+        }
+
+        return {
+          ...row,
+
+          predicted_rainfall_mm:
+            Number(predicted.toFixed(2)),
+
+          normal_rainfall_mm:
+            Number(normal.toFixed(2)),
+
+          forecast_rainfall_deficit_mm:
+            Number(deficit.toFixed(2)),
+
+          water_deficit_pct:
+            Number(waterDeficitPct.toFixed(2)),
+
+          irrigation_requirement_proxy_mm:
+            Number(irrigation.toFixed(2)),
+
+          water_stress: stress,
+
+          analysis_season: selectedSeason,
+        };
+      });
+
+      setWater(seasonalData);
+
+    } catch (err) {
+      console.error(err);
+      setError(
+        err.message || 'Unable to load water data.'
+      );
+    } finally {
+      setLoading(false);
     }
+  }
 
-    loadWater();
-  }, [selectedRegion]);
+  loadWater();
+}, [selectedRegion, selectedSeason]);
 
   const selectedRegionName =
     regions.find((r) => r.region_id === selectedRegion)?.region_name ||

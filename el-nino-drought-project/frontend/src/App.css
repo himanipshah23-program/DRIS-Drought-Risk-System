@@ -6304,3 +6304,609 @@ pre {
     animation-iteration-count: 1 !important;
   }
 }
+/* =========================================================
+   DRIS LIVE / REFRESH HEADER
+   ========================================================= */
+
+.top-system {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.dris-feed-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #67e8f9;
+}
+
+.dris-feed-status > svg {
+  flex-shrink: 0;
+}
+
+.dris-feed-status div,
+.system-status div,
+.system-name div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dris-feed-status strong,
+.system-status strong {
+  font-size: 0.78rem;
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+.dris-feed-status small,
+.system-status small,
+.system-name small {
+  font-size: 0.68rem;
+  color: #94a3b8;
+}
+
+.dris-refresh-panel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dris-refresh-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 78px;
+}
+
+.dris-refresh-meta small {
+  color: #64748b;
+  font-size: 0.63rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.dris-refresh-meta strong {
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.dris-refresh-button {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(15, 23, 42, 0.75);
+  color: #7dd3fc;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dris-refresh-button:hover {
+  transform: rotate(45deg);
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(30, 41, 59, 0.95);
+}
+
+.dris-auto-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dris-auto-refresh.is-on {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #6ee7b7;
+}
+
+.dris-auto-refresh.is-off {
+  background: rgba(100, 116, 139, 0.12);
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  color: #94a3b8;
+}
+
+.dris-auto-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+@media (max-width: 1100px) {
+  .dris-feed-status,
+  .dris-refresh-panel,
+  .system-name {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .top-navbar {
+    padding: 10px 14px;
+  }
+
+  .top-brand-text span {
+    display: none;
+  }
+
+  .system-status small {
+    display: none;
+  }
+}
+/* =========================================================
+   BRIGHTER DASHBOARD RAIN
+   ========================================================= */
+
+.climate-atmosphere {
+  z-index: 0;
+}
+
+.rain-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.rain-drop {
+  position: absolute;
+  top: -12vh;
+
+  width: 2px;
+  height: 34px;
+
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0),
+    rgba(255, 255, 255, 0.95) 35%,
+    rgba(125, 211, 252, 1) 100%
+  );
+
+  border-radius: 999px;
+
+  opacity: 0.82;
+
+  filter:
+    drop-shadow(0 0 3px rgba(255, 255, 255, 0.9))
+    drop-shadow(0 0 8px rgba(56, 189, 248, 0.9));
+
+  box-shadow:
+    0 0 5px rgba(255, 255, 255, 0.8),
+    0 0 12px rgba(56, 189, 248, 0.65);
+
+  animation-name: drisRainFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+
+  transform: rotate(7deg);
+}
+
+/* Add subtle variation */
+.rain-drop:nth-child(3n) {
+  width: 3px;
+  height: 42px;
+  opacity: 0.95;
+}
+
+.rain-drop:nth-child(4n) {
+  width: 1px;
+  height: 24px;
+  opacity: 0.62;
+}
+
+.rain-drop:nth-child(7n) {
+  height: 50px;
+  filter:
+    drop-shadow(0 0 4px rgba(255, 255, 255, 1))
+    drop-shadow(0 0 11px rgba(56, 189, 248, 1));
+}
+
+@keyframes drisRainFall {
+  0% {
+    transform: translate3d(0, -15vh, 0) rotate(7deg);
+    opacity: 0;
+  }
+
+  8% {
+    opacity: 0.85;
+  }
+
+  85% {
+    opacity: 0.9;
+  }
+
+  100% {
+    transform: translate3d(-35px, 115vh, 0) rotate(7deg);
+    opacity: 0;
+  }
+}
+
+/* Keep the dashboard content visually above the atmosphere */
+.dashboard-content {
+  position: relative;
+  z-index: 5;
+}
+
+/* Slightly darken the atmospheric layer behind the rain */
+.climate-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      circle at 50% 15%,
+      rgba(15, 23, 42, 0.05),
+      rgba(2, 6, 23, 0.28) 78%
+    );
+}
+/* =========================================================
+   DROUGHT INTELLIGENCE — HOT / DRY ATMOSPHERE
+   ========================================================= */
+
+.drought-atmosphere {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+
+  /* warm dry-air base */
+  background:
+    radial-gradient(
+      circle at 82% 12%,
+      rgba(255, 183, 77, 0.20),
+      transparent 28%
+    ),
+    radial-gradient(
+      circle at 20% 82%,
+      rgba(180, 83, 9, 0.16),
+      transparent 36%
+    );
+}
+
+/* ---------------------------------------------------------
+   HEAT WAVES / HAZE
+   --------------------------------------------------------- */
+
+.drought-heat {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  filter: blur(38px);
+  opacity: 0.45;
+}
+
+.haze-one {
+  width: 520px;
+  height: 220px;
+  right: 4%;
+  top: 12%;
+
+  background:
+    radial-gradient(
+      ellipse,
+      rgba(255, 166, 0, 0.32),
+      rgba(245, 158, 11, 0.12),
+      transparent 72%
+    );
+
+  animation: droughtHeatOne 7s ease-in-out infinite;
+}
+
+.haze-two {
+  width: 640px;
+  height: 260px;
+  left: -10%;
+  bottom: 8%;
+
+  background:
+    radial-gradient(
+      ellipse,
+      rgba(234, 88, 12, 0.25),
+      rgba(180, 83, 9, 0.10),
+      transparent 72%
+    );
+
+  animation: droughtHeatTwo 9s ease-in-out infinite;
+}
+
+@keyframes droughtHeatOne {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(-30px, 18px, 0) scale(1.08);
+  }
+}
+
+@keyframes droughtHeatTwo {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(45px, -16px, 0) scale(1.06);
+  }
+}
+
+/* ---------------------------------------------------------
+   HARSH SUN
+   --------------------------------------------------------- */
+
+.drought-sun-glow {
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  top: -100px;
+  right: 8%;
+
+  border-radius: 50%;
+
+  background:
+    radial-gradient(
+      circle,
+      rgba(255, 245, 190, 0.98) 0%,
+      rgba(255, 202, 75, 0.70) 18%,
+      rgba(245, 158, 11, 0.26) 42%,
+      transparent 72%
+    );
+
+  filter: blur(3px);
+  opacity: 0.72;
+
+  box-shadow:
+    0 0 60px rgba(255, 193, 7, 0.40),
+    0 0 140px rgba(245, 158, 11, 0.25);
+
+  animation: droughtSunPulse 5s ease-in-out infinite;
+}
+
+@keyframes droughtSunPulse {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.62;
+  }
+
+  50% {
+    transform: scale(1.05);
+    opacity: 0.82;
+  }
+}
+
+/* ---------------------------------------------------------
+   DUST PARTICLES
+   --------------------------------------------------------- */
+
+.dry-particle {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+
+  border-radius: 50%;
+
+  background: rgba(245, 158, 11, 0.65);
+
+  box-shadow:
+    0 0 7px rgba(245, 158, 11, 0.55);
+
+  opacity: 0.5;
+
+  animation: droughtDust 8s linear infinite;
+}
+
+.dry-particle-one {
+  left: 18%;
+  bottom: 10%;
+  animation-delay: 0s;
+}
+
+.dry-particle-two {
+  left: 38%;
+  bottom: 16%;
+  animation-delay: 2s;
+}
+
+.dry-particle-three {
+  left: 63%;
+  bottom: 8%;
+  animation-delay: 4s;
+}
+
+.dry-particle-four {
+  left: 78%;
+  bottom: 18%;
+  animation-delay: 6s;
+}
+
+@keyframes droughtDust {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 0.45;
+  }
+
+  60% {
+    opacity: 0.65;
+  }
+
+  100% {
+    transform: translate3d(-120px, -90px, 0) scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------
+   DRY GROUND ATMOSPHERE
+   --------------------------------------------------------- */
+
+.drought-ground-haze {
+  position: absolute;
+  left: -5%;
+  right: -5%;
+  bottom: -40px;
+  height: 190px;
+
+  background:
+    linear-gradient(
+      to top,
+      rgba(120, 53, 15, 0.34),
+      rgba(180, 83, 9, 0.17),
+      transparent
+    );
+
+  filter: blur(12px);
+
+  animation: groundHeat 6s ease-in-out infinite;
+}
+
+@keyframes groundHeat {
+  0%, 100% {
+    transform: scaleX(1);
+  }
+
+  50% {
+    transform: scaleX(1.04) translateY(-8px);
+  }
+}
+
+/* ---------------------------------------------------------
+   HEAT LIGHTNING / ELECTRIC FLASH
+   --------------------------------------------------------- */
+
+.drought-lightning {
+  position: absolute;
+
+  width: 3px;
+  height: 180px;
+
+  background:
+    linear-gradient(
+      to bottom,
+      transparent,
+      rgba(255, 238, 190, 0.95),
+      rgba(255, 167, 38, 0.70),
+      transparent
+    );
+
+  filter:
+    blur(1px)
+    drop-shadow(0 0 8px rgba(255, 184, 77, 0.8));
+
+  opacity: 0;
+
+  transform: rotate(9deg);
+}
+
+.lightning-one {
+  right: 24%;
+  top: 20%;
+
+  animation: droughtFlashOne 6s infinite;
+}
+
+.lightning-two {
+  left: 18%;
+  top: 28%;
+
+  transform: rotate(-11deg);
+
+  animation: droughtFlashTwo 9s infinite;
+}
+
+@keyframes droughtFlashOne {
+  0%, 91%, 100% {
+    opacity: 0;
+  }
+
+  92% {
+    opacity: 0.9;
+  }
+
+  93% {
+    opacity: 0.15;
+  }
+
+  94% {
+    opacity: 0.75;
+  }
+
+  95% {
+    opacity: 0;
+  }
+}
+
+@keyframes droughtFlashTwo {
+  0%, 88%, 100% {
+    opacity: 0;
+  }
+
+  89% {
+    opacity: 0.7;
+  }
+
+  90% {
+    opacity: 0;
+  }
+
+  91% {
+    opacity: 0.55;
+  }
+
+  92% {
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------
+   SUBTLE HEAT DISTORTION OVER THE PAGE
+   --------------------------------------------------------- */
+
+.drought-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 153, 51, 0.06),
+      transparent 35%,
+      rgba(146, 64, 14, 0.08) 100%
+    );
+
+  opacity: 0.9;
+
+  animation: droughtAirShift 10s ease-in-out infinite;
+}
+
+@keyframes droughtAirShift {
+  0%, 100% {
+    transform: translateX(0);
+  }
+
+  50% {
+    transform: translateX(18px);
+  }
+}
