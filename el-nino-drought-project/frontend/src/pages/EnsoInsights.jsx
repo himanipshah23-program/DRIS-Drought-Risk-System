@@ -1441,38 +1441,7 @@ export default function EnsoInsights() {
         )}
 
 
-        {/* INTERPRETATION */}
-
-        <section className="enso-interpretation">
-
-          <div className="interpretation-icon">
-            <Globe2 size={24} />
-          </div>
-
-          <div>
-
-            <span>
-              CLIMATE INTERPRETATION
-            </span>
-
-            <h3>
-              What the ENSO signal means here
-            </h3>
-
-            <p>
-
-              The ENSO signal provides large-scale
-              Pacific climate context. This dashboard
-              compares that signal with observed regional
-              rainfall, temperature and drought indicators
-              rather than treating ENSO as the sole cause
-              of regional conditions.
-
-            </p>
-
-          </div>
-
-        </section>
+        
 
 
         {/* METHODOLOGY */}

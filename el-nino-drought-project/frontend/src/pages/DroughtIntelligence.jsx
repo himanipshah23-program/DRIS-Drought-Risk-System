@@ -976,36 +976,7 @@ export default function DroughtIntelligence() {
           </section>
         )}
 
-        {/* METHODOLOGY */}
-        <section className="drought-methodology">
-          <div>
-            <span className="panel-kicker">
-              INTERPRETATION
-            </span>
-
-            <h3>
-              How this drought signal is interpreted
-            </h3>
-          </div>
-
-          <p>
-            Drought assessment combines SPI-3 and rainfall
-            anomaly indicators. SPI-3 represents the standardized
-            precipitation condition over a three-month window,
-            while rainfall anomaly describes departure from the
-            regional normal.
-          </p>
-
-          <div className="methodology-note">
-            <AlertTriangle size={16} />
-
-            <span>
-              The displayed drought category is an analytical
-              classification from the project's data pipeline,
-              not an official government drought declaration.
-            </span>
-          </div>
-        </section>
+       
 
       </div>
 

@@ -886,38 +886,7 @@ export default function WaterRequirement() {
           </div>
         </section>
 
-        {/* Scientific note */}
-        <section className="water-note">
-          <div className="water-note-icon">
-            <Droplets size={20} />
-          </div>
-
-          <div>
-            <span className="water-eyebrow">INTERPRETATION NOTE</span>
-
-            <h3>
-              This is a rainfall-deficit water requirement proxy.
-            </h3>
-
-            <p>
-              The current pipeline compares forecast rainfall with
-              historical normal rainfall and derives a rainfall-deficit
-              proxy for agricultural water stress. It does not yet
-              calculate FAO-56 reference ET₀, crop-specific Kc,
-              soil-water balance or crop-calendar-specific irrigation
-              demand.
-            </p>
-
-            <p>
-              Therefore, the irrigation quantity shown here should be
-              interpreted as an{' '}
-              <strong>
-                irrigation requirement proxy based on rainfall deficit
-              </strong>{' '}
-              rather than a crop-specific irrigation recommendation.
-            </p>
-          </div>
-        </section>
+        
       </div>
     </div>
   );

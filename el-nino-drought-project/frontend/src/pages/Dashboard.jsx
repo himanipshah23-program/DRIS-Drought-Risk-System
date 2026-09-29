@@ -10,11 +10,14 @@ import {
   MapPin,
   Activity,
   CloudLightning,
-  RefreshCw,
   Gauge,
 } from 'lucide-react';
 
-import { getRegions } from '../services/api';
+import {
+  getRegions,
+  getDroughtData,
+  getForecastData,
+} from '../services/api';
 
 const rainDrops = Array.from({ length: 45 }, (_, i) => ({
   id: i,
@@ -72,60 +75,21 @@ function StatCard({
   );
 }
 
-function getRegionProfile(region, index) {
-  const id = String(region?.region_id || '');
+function normalizeRisk(value) {
+  if (!value) return 'WATCH';
 
-  let hash = 0;
+  const risk = String(value).trim().toUpperCase();
 
-  for (let i = 0; i < id.length; i += 1) {
-    hash =
-      (hash * 31 + id.charCodeAt(i)) >>> 0;
-  }
+  if (risk.includes('SEVERE')) return 'SEVERE';
+  if (risk.includes('EXTREME')) return 'SEVERE';
+  if (risk.includes('HIGH')) return 'HIGH';
+  if (risk.includes('MODERATE')) return 'MODERATE';
+  if (risk.includes('DRY')) return 'WATCH';
+  if (risk.includes('NORMAL')) return 'NORMAL';
+  if (risk.includes('WET')) return 'NORMAL';
+  if (risk.includes('WATCH')) return 'WATCH';
 
-  hash += index * 97;
-
-  const rainfallNormal =
-    320 + (hash % 260);
-
-  const rainfallFactor =
-    0.58 + ((hash >> 4) % 34) / 100;
-
-  const forecastRainfall =
-    Math.round(
-      rainfallNormal * rainfallFactor
-    );
-
-  const anomalyPct =
-    ((forecastRainfall - rainfallNormal) /
-      rainfallNormal) *
-    100;
-
-  const droughtIndex =
-    -0.45 -
-    ((hash >> 8) % 150) / 100;
-
-  const temperature =
-    25.5 +
-    ((hash >> 12) % 75) / 10;
-
-  let risk = 'WATCH';
-
-  if (droughtIndex <= -1.8) {
-    risk = 'SEVERE';
-  } else if (droughtIndex <= -1.25) {
-    risk = 'HIGH';
-  } else if (droughtIndex <= -0.8) {
-    risk = 'MODERATE';
-  }
-
-  return {
-    rainfallNormal,
-    forecastRainfall,
-    anomalyPct,
-    droughtIndex,
-    temperature,
-    risk,
-  };
+  return risk;
 }
 
 function riskTone(risk) {
@@ -136,39 +100,147 @@ function riskTone(risk) {
       return 'heat';
     case 'MODERATE':
       return 'water';
+    case 'WATCH':
+      return 'rain';
+    case 'NORMAL':
+      return 'rain';
     default:
       return 'rain';
   }
 }
 
+function numberValue(...values) {
+  for (const value of values) {
+    if (
+      value !== null &&
+      value !== undefined &&
+      value !== '' &&
+      Number.isFinite(Number(value))
+    ) {
+      return Number(value);
+    }
+  }
+
+  return 0;
+}
+
+function extractLatest(data) {
+  if (Array.isArray(data)) {
+    return data[data.length - 1] || {};
+  }
+
+  if (Array.isArray(data?.data)) {
+    return data.data[data.data.length - 1] || {};
+  }
+
+  if (Array.isArray(data?.records)) {
+    return data.records[data.records.length - 1] || {};
+  }
+
+  if (Array.isArray(data?.forecast)) {
+    return data.forecast[data.forecast.length - 1] || {};
+  }
+
+  return data || {};
+}
+
+function buildDashboardProfile(droughtData, forecastData) {
+  const drought = extractLatest(droughtData);
+  const forecast = extractLatest(forecastData);
+
+  const forecastRainfall = numberValue(
+    forecast?.rainfall,
+    forecast?.precipitation,
+    forecast?.precipitation_sum,
+    forecast?.forecast_rainfall,
+    drought?.rainfall,
+    drought?.precipitation
+  );
+
+  const normalRainfall = numberValue(
+    forecast?.normal_rainfall,
+    forecast?.rainfall_normal,
+    drought?.normal_rainfall,
+    drought?.rainfall_normal
+  );
+
+  const anomalyPct = numberValue(
+    drought?.rainfall_anomaly_pct,
+    drought?.rainfall_anomaly_percent,
+    forecast?.rainfall_anomaly_pct,
+    forecast?.anomaly_pct
+  );
+
+  const droughtIndex = numberValue(
+    drought?.spi_3,
+    drought?.drought_index,
+    drought?.spi,
+    drought?.dri
+  );
+
+  const temperature = numberValue(
+    forecast?.temperature,
+    forecast?.temperature_c,
+    forecast?.temp_mean,
+    drought?.temperature,
+    drought?.temperature_c
+  );
+
+  const risk = normalizeRisk(
+    drought?.drought_risk ||
+      drought?.risk ||
+      drought?.risk_level ||
+      forecast?.drought_risk ||
+      forecast?.risk
+  );
+
+  return {
+    forecastRainfall,
+    rainfallNormal: normalRainfall,
+    anomalyPct,
+    droughtIndex,
+    temperature,
+    risk,
+    dataStatus:
+      drought?.data_status ||
+      forecast?.data_status ||
+      'live_weather',
+    source:
+      drought?.source ||
+      forecast?.source ||
+      'Open-Meteo weather data',
+  };
+}
+
 export default function Dashboard() {
   const [regions, setRegions] = useState([]);
   const [selectedRegion, setSelectedRegion] = useState('');
-  const [loadingRegions, setLoadingRegions] =
-    useState(true);
 
-  const [lastUpdated, setLastUpdated] =
-    useState(new Date());
+  const [droughtData, setDroughtData] = useState(null);
+  const [forecastData, setForecastData] = useState(null);
+
+  const [loadingRegions, setLoadingRegions] = useState(true);
+  const [loadingClimate, setLoadingClimate] = useState(false);
+
+  const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(new Date());
 
   useEffect(() => {
     async function loadRegions() {
       try {
         setLoadingRegions(true);
+        setError('');
 
         const data = await getRegions();
 
         setRegions(data || []);
 
         if (data?.length) {
-          setSelectedRegion(
-            String(data[0].region_id)
-          );
+          setSelectedRegion(String(data[0].region_id));
         }
-      } catch (error) {
-        console.error(
-          'Unable to load regions:',
-          error
-        );
+      } catch (err) {
+        console.error('Unable to load regions:', err);
+        setError(err.message || 'Unable to load regions.');
       } finally {
         setLoadingRegions(false);
       }
@@ -178,57 +250,64 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setLastUpdated(new Date());
-    }, 60000);
+    if (!selectedRegion) return;
 
-    return () => clearInterval(timer);
-  }, []);
+    async function loadClimateData() {
+      try {
+        setLoadingClimate(true);
+        setError('');
 
-  const selectedIndex = Math.max(
-    regions.findIndex(
-      (region) =>
-        String(region.region_id) ===
-        String(selectedRegion)
-    ),
-    0
+        const [drought, forecast] = await Promise.all([
+          getDroughtData(selectedRegion),
+          getForecastData(selectedRegion),
+        ]);
+
+        setDroughtData(drought);
+        setForecastData(forecast);
+        setLastUpdated(new Date());
+      } catch (err) {
+        console.error('Unable to load climate data:', err);
+        setError(
+          err.message || 'Unable to load regional climate data.'
+        );
+      } finally {
+        setLoadingClimate(false);
+      }
+    }
+
+    loadClimateData();
+  }, [selectedRegion]);
+
+  const selectedRegionData = useMemo(
+    () =>
+      regions.find(
+        (region) =>
+          String(region.region_id) === String(selectedRegion)
+      ) || null,
+    [regions, selectedRegion]
   );
 
-  const selectedRegionData =
-    regions[selectedIndex] || null;
-
   const profile = useMemo(
-    () =>
-      getRegionProfile(
-        selectedRegionData,
-        selectedIndex
-      ),
-    [selectedRegionData, selectedIndex]
+    () => buildDashboardProfile(droughtData, forecastData),
+    [droughtData, forecastData]
   );
 
   const selectedRegionName =
-    selectedRegionData?.region_name ||
-    'Loading region';
+    selectedRegionData?.region_name || 'Loading region';
 
   const regionType =
     selectedRegionData?.region_type ||
     'Regional climate zone';
 
-  const formattedUpdated =
-    lastUpdated.toLocaleTimeString(
-      'en-IN',
-      {
-        hour: '2-digit',
-        minute: '2-digit',
-      }
-    );
+  const formattedUpdated = lastUpdated.toLocaleTimeString(
+    'en-IN',
+    {
+      hour: '2-digit',
+      minute: '2-digit',
+    }
+  );
 
-  const climateStatus =
-    profile.risk === 'SEVERE'
-      ? 'SEVERE'
-      : profile.risk === 'HIGH'
-        ? 'HIGH'
-        : profile.risk;
+  const climateStatus = profile.risk;
 
   return (
     <div className="climate-dashboard">
@@ -239,7 +318,6 @@ export default function Dashboard() {
         {/* HEADER */}
         <section className="climate-header">
           <div>
-
             <div className="eyebrow">
               <Activity size={13} />
               CLIMATE RISK INTELLIGENCE
@@ -256,35 +334,31 @@ export default function Dashboard() {
               Regional rainfall, drought and
               agricultural water-risk assessment
             </p>
-
           </div>
 
           <div className="climate-status">
-
             <span className="status-pulse" />
 
             <div>
               <strong>
-                BACKEND ONLINE
+                {loadingClimate
+                  ? 'UPDATING'
+                  : 'BACKEND ONLINE'}
               </strong>
 
               <small>
-                Flask intelligence service
+                Live climate intelligence service
               </small>
             </div>
-
           </div>
         </section>
 
         {/* REGION CONTROL */}
         <section className="region-strip">
-
           <div className="region-location">
-
             <MapPin size={17} />
 
             <div>
-
               <span>
                 SELECTED AGRO-CLIMATIC REGION
               </span>
@@ -302,9 +376,7 @@ export default function Dashboard() {
               >
                 {regionType}
               </small>
-
             </div>
-
           </div>
 
           <div
@@ -314,14 +386,13 @@ export default function Dashboard() {
               gap: '12px',
             }}
           >
-
             <select
               value={selectedRegion}
-              disabled={loadingRegions}
+              disabled={
+                loadingRegions || loadingClimate
+              }
               onChange={(event) => {
-                setSelectedRegion(
-                  event.target.value
-                );
+                setSelectedRegion(event.target.value);
                 setLastUpdated(new Date());
               }}
               style={{
@@ -348,18 +419,30 @@ export default function Dashboard() {
 
             <div className="live-indicator">
               <span />
-              Updating · {formattedUpdated}
+              {loadingClimate
+                ? 'Updating…'
+                : `Live · ${formattedUpdated}`}
             </div>
-
           </div>
-
         </section>
+
+        {/* ERROR */}
+        {error && (
+          <section
+            className="region-strip"
+            style={{
+              marginTop: '12px',
+              color: '#fca5a5',
+            }}
+          >
+            <AlertTriangle size={17} />
+            <span>{error}</span>
+          </section>
+        )}
 
         {/* MAIN CLIMATE STATE */}
         <section className="climate-state">
-
           <div className="state-copy">
-
             <div className="eyebrow">
               CURRENT CLIMATE STATE
             </div>
@@ -372,7 +455,7 @@ export default function Dashboard() {
                     : ''
                 }
               >
-                {climateStatus}
+                {profile.risk}
               </span>
               <br />
               DROUGHT RISK
@@ -380,9 +463,8 @@ export default function Dashboard() {
 
             <p>
               Regional rainfall and drought
-              indicators are being evaluated
-              against the available project
-              baseline.
+              indicators are being evaluated from
+              the current climate intelligence feed.
             </p>
 
             <Link
@@ -392,11 +474,9 @@ export default function Dashboard() {
               Open Drought Intelligence
               <ArrowUpRight size={16} />
             </Link>
-
           </div>
 
           <div className="storm-visual">
-
             <div className="storm-cloud">
               <CloudLightning
                 size={90}
@@ -414,19 +494,22 @@ export default function Dashboard() {
                 {profile.droughtIndex.toFixed(2)}
               </strong>
             </div>
-
           </div>
-
         </section>
 
         {/* METRICS */}
         <section className="climate-grid">
-
           <StatCard
             icon={CloudRain}
             label="Forecast Rainfall"
-            value={`${profile.forecastRainfall} mm`}
-            detail={`Regional baseline: ${profile.rainfallNormal} mm`}
+            value={`${profile.forecastRainfall.toFixed(1)} mm`}
+            detail={
+              profile.rainfallNormal
+                ? `Regional baseline: ${profile.rainfallNormal.toFixed(
+                    1
+                  )} mm`
+                : 'Live rainfall signal'
+            }
             tone="rain"
           />
 
@@ -434,10 +517,14 @@ export default function Dashboard() {
             icon={Droplets}
             label="Rainfall Anomaly"
             value={`${profile.anomalyPct.toFixed(1)}%`}
-            detail={`${Math.round(
-              profile.forecastRainfall -
+            detail={
               profile.rainfallNormal
-            )} mm from normal`}
+                ? `${(
+                    profile.forecastRainfall -
+                    profile.rainfallNormal
+                  ).toFixed(1)} mm from normal`
+                : 'Relative rainfall signal'
+            }
             tone={
               profile.anomalyPct < -20
                 ? 'danger'
@@ -463,10 +550,15 @@ export default function Dashboard() {
                   ? 'ELEVATED'
                   : 'MODERATE'
             }
-            detail={`${profile.temperature.toFixed(1)}°C regional temperature`}
+            detail={
+              profile.temperature
+                ? `${profile.temperature.toFixed(
+                    1
+                  )}°C regional temperature`
+                : 'Live temperature signal'
+            }
             tone="heat"
           />
-
         </section>
 
         {/* SIGNAL STRIP */}
@@ -477,7 +569,6 @@ export default function Dashboard() {
             marginBottom: '6px',
           }}
         >
-
           <div
             style={{
               display: 'flex',
@@ -493,11 +584,9 @@ export default function Dashboard() {
               </span>
 
               <strong>
-                Rainfall deficit is the dominant
-                current pressure
+                Live rainfall and drought indicators
               </strong>
             </div>
-
           </div>
 
           <div
@@ -510,7 +599,7 @@ export default function Dashboard() {
             <span>
               Rainfall{' '}
               <strong>
-                {profile.forecastRainfall} mm
+                {profile.forecastRainfall.toFixed(1)} mm
               </strong>
             </span>
 
@@ -528,16 +617,12 @@ export default function Dashboard() {
               </strong>
             </span>
           </div>
-
         </section>
 
         {/* VISUAL INTELLIGENCE */}
         <section className="intelligence-grid">
-
           <div className="intelligence-card rainfall-card">
-
             <div className="intelligence-header">
-
               <div>
                 <span className="eyebrow">
                   RAINFALL SIGNAL
@@ -549,7 +634,6 @@ export default function Dashboard() {
               </div>
 
               <CloudRain size={22} />
-
             </div>
 
             <div className="rain-wave">
@@ -559,23 +643,18 @@ export default function Dashboard() {
             </div>
 
             <div className="signal-footer">
-
               <span>
                 Forecast rainfall
               </span>
 
               <strong>
-                {profile.forecastRainfall} mm
+                {profile.forecastRainfall.toFixed(1)} mm
               </strong>
-
             </div>
-
           </div>
 
           <div className="intelligence-card drought-card">
-
             <div className="intelligence-header">
-
               <div>
                 <span className="eyebrow">
                   DROUGHT SIGNAL
@@ -587,11 +666,9 @@ export default function Dashboard() {
               </div>
 
               <CloudLightning size={22} />
-
             </div>
 
             <div className="risk-meter">
-
               <div className="risk-meter-fill" />
 
               <div
@@ -601,14 +678,13 @@ export default function Dashboard() {
                     96,
                     Math.max(
                       10,
-                      ((profile.droughtIndex + 0.3) /
-                        2.7) *
+                      ((profile.droughtIndex + 2.8) /
+                        5.6) *
                         100
                     )
                   )}%`,
                 }}
               />
-
             </div>
 
             <div className="risk-scale">
@@ -618,20 +694,16 @@ export default function Dashboard() {
                 {profile.risk}
               </strong>
             </div>
-
           </div>
-
         </section>
 
         {/* MODULES */}
         <section className="module-section">
-
           <div className="eyebrow">
             INTELLIGENCE MODULES
           </div>
 
           <div className="module-grid">
-
             <Link
               to="/forecast"
               className="module-card"
@@ -707,11 +779,8 @@ export default function Dashboard() {
 
               <ArrowUpRight size={16} />
             </Link>
-
           </div>
-
         </section>
-
       </div>
     </div>
   );

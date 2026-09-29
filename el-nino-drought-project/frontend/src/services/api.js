@@ -25,23 +25,53 @@ export async function getRegions() {
 }
 
 export async function getClimate(region = "") {
-  const query = region ? `?region=${encodeURIComponent(region)}` : "";
+  const query = region
+    ? `?region=${encodeURIComponent(region)}`
+    : "";
+
   return request(`/climate${query}`);
 }
 
 export async function getForecast(region = "") {
-  const query = region ? `?region=${encodeURIComponent(region)}` : "";
+  const query = region
+    ? `?region=${encodeURIComponent(region)}`
+    : "";
+
   return request(`/forecast${query}`);
 }
 
+export async function getDroughtData(region = "") {
+  const query = region
+    ? `?region=${encodeURIComponent(region)}`
+    : "";
+
+  return request(`/drought${query}`);
+}
+
 export async function getWaterData(region = "") {
-  const query = region ? `?region=${encodeURIComponent(region)}` : "";
+  const query = region
+    ? `?region=${encodeURIComponent(region)}`
+    : "";
+
   return request(`/water${query}`);
 }
 
 export async function getDashboardData(region = "") {
-  const query = region ? `?region=${encodeURIComponent(region)}` : "";
+  const query = region
+    ? `?region=${encodeURIComponent(region)}`
+    : "";
+
   return request(`/dashboard${query}`);
+}
+
+/*
+ * Compatibility aliases
+ *
+ * Dashboard.jsx uses these names.
+ * They point to the same real Flask API endpoints.
+ */
+export async function getForecastData(region = "") {
+  return getForecast(region);
 }
 
 /* Compatibility export for existing components such as Navbar.jsx */
@@ -51,6 +81,8 @@ export const apiService = {
   getRegions,
   getClimate,
   getForecast,
+  getForecastData,
+  getDroughtData,
   getWaterData,
   getDashboardData,
 };

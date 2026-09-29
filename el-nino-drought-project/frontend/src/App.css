@@ -6945,3 +6945,167 @@ pre {
     transform: scale(1.15);
   }
 }
+/* =========================================================
+   FORECAST ANALYTICS — FONT SCALE
+========================================================= */
+
+/* Main page headings */
+.simple-forecast-header h1 {
+  font-size: clamp(2rem, 3vw, 3rem);
+  line-height: 1.08;
+}
+
+.simple-forecast-header p {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+
+/* Small section labels */
+.forecast-eyebrow {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+
+/* Live analysis block */
+.forecast-header-state strong {
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+}
+
+.forecast-header-state small {
+  font-size: 0.78rem;
+}
+
+
+/* Controls */
+.forecast-control-item > span {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+
+/* KPI cards */
+.simple-forecast-card span {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.simple-forecast-card strong {
+  font-size: 1.65rem;
+  line-height: 1.15;
+}
+
+.simple-forecast-card small {
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+
+/* Chart headings */
+.simple-chart-heading > div > span {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.simple-chart-heading h2 {
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.simple-chart-heading p {
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+
+/* Chart area text */
+.simple-chart-card .recharts-text {
+  font-size: 12px;
+}
+
+.simple-chart-card .recharts-cartesian-axis-tick-value {
+  font-size: 12px;
+}
+
+.simple-chart-card .recharts-legend-item-text {
+  font-size: 13px;
+}
+
+.simple-chart-card .recharts-tooltip-label,
+.simple-chart-card .recharts-tooltip-item {
+  font-size: 13px;
+}
+
+
+/* Baseline / empty-state messages */
+.baseline-message strong {
+  font-size: 1rem;
+}
+
+.baseline-message span {
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+
+/* Loading / error states */
+.forecast-loading-state span,
+.forecast-error-state span {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.forecast-loading-state h2,
+.forecast-error-state h2 {
+  font-size: 1.35rem;
+}
+
+.forecast-loading-state p,
+.forecast-error-state p {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+
+/* Slightly larger selector text */
+.simple-forecast-controls select,
+.simple-forecast-controls button {
+  font-size: 0.9rem;
+}
+
+
+/* Mobile */
+@media (max-width: 768px) {
+
+  .simple-forecast-header h1 {
+    font-size: 2rem;
+  }
+
+  .simple-forecast-header p {
+    font-size: 0.95rem;
+  }
+
+  .simple-forecast-card strong {
+    font-size: 1.4rem;
+  }
+
+  .simple-chart-heading h2 {
+    font-size: 1.15rem;
+  }
+
+  .simple-chart-heading p {
+    font-size: 0.82rem;
+  }
+
+  .simple-chart-card .recharts-text,
+  .simple-chart-card .recharts-cartesian-axis-tick-value {
+    font-size: 11px;
+  }
+}

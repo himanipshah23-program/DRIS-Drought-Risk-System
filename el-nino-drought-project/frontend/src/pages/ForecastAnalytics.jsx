@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import {
   CloudRain,
@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Droplets,
   Activity,
+  RefreshCw,
 } from 'lucide-react';
 
 import RegionSelector from '../components/RegionSelector';
@@ -16,11 +17,10 @@ import TemperatureTrendChart from '../charts/TemperatureTrendChart';
 import RainfallAnomalyChart from '../charts/RainfallAnomalyChart';
 
 import {
-  MOCK_REGIONS,
-  getMonthlyRainfallSeries,
-  getMonthlyTemperatureSeries,
-  getRainfallAnomalySeries,
-} from '../data/mockData';
+  getRegions,
+  getForecast,
+  getClimate,
+} from '../services/api';
 
 
 /* =========================================================
@@ -97,6 +97,51 @@ function ForecastCard({
 
 
 /* =========================================================
+   HELPERS
+========================================================= */
+
+function numberOrNull(value) {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+
+  const number = Number(value);
+
+  return Number.isFinite(number) ? number : null;
+}
+
+
+function formatDate(dateString) {
+  if (!dateString) return '';
+
+  const date = new Date(`${dateString}T00:00:00`);
+
+  if (Number.isNaN(date.getTime())) {
+    return dateString;
+  }
+
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+  });
+}
+
+
+function average(values) {
+  const valid = values.filter(
+    (value) => Number.isFinite(value)
+  );
+
+  if (!valid.length) return null;
+
+  return (
+    valid.reduce((sum, value) => sum + value, 0) /
+    valid.length
+  );
+}
+
+
+/* =========================================================
    MAIN PAGE
 ========================================================= */
 
@@ -108,106 +153,659 @@ export default function ForecastAnalytics() {
   const [selectedHorizon, setSelectedHorizon] =
     useState('6m');
 
+  const [regions, setRegions] = useState([]);
 
-  const region =
-    MOCK_REGIONS.find(
-      (item) => item.id === selectedRegionId
-    ) || MOCK_REGIONS[0];
+  const [forecast, setForecast] = useState([]);
 
+  const [climate, setClimate] = useState([]);
 
-  /*
-   * Base project series
-   */
-  const rainfallSeries =
-    getMonthlyRainfallSeries(selectedRegionId);
+  const [loading, setLoading] = useState(true);
 
-  const temperatureSeries =
-    getMonthlyTemperatureSeries(selectedRegionId);
-
-  const anomalySeries =
-    getRainfallAnomalySeries(selectedRegionId);
+  const [error, setError] = useState('');
 
 
-  /*
-   * IMPORTANT:
-   * The selected period now actually changes
-   * what is displayed.
-   */
-  const rainfallData = useMemo(() => {
+  /* =======================================================
+     LOAD REGIONS
+  ======================================================= */
 
-    if (selectedHorizon === 'historical_baseline') {
-      return rainfallSeries.filter(
-        (item) => item.historical !== null
-      );
+  useEffect(() => {
+
+    async function loadRegions() {
+
+      try {
+
+        const data = await getRegions();
+
+        const regionList = Array.isArray(data)
+          ? data
+          : [];
+
+        setRegions(regionList);
+
+        if (
+          regionList.length &&
+          !regionList.some(
+            (item) =>
+              item.region_id === selectedRegionId
+          )
+        ) {
+          setSelectedRegionId(
+            regionList[0].region_id
+          );
+        }
+
+      } catch (err) {
+
+        console.error(err);
+
+        setError(
+          err.message ||
+          'Unable to load regional data.'
+        );
+
+      }
+
     }
 
-    if (selectedHorizon === 'climatic_30yr') {
-      return rainfallSeries.map((item) => ({
+    loadRegions();
+
+  }, [selectedRegionId]);
+
+
+  /* =======================================================
+     LOAD LIVE FORECAST + RECENT CLIMATE
+  ======================================================= */
+
+  useEffect(() => {
+
+    if (!selectedRegionId) return;
+
+    async function loadForecastData() {
+
+      try {
+
+        setLoading(true);
+        setError('');
+
+        const [
+          forecastData,
+          climateData,
+        ] = await Promise.all([
+          getForecast(selectedRegionId),
+          getClimate(selectedRegionId),
+        ]);
+
+        setForecast(
+          Array.isArray(forecastData)
+            ? forecastData
+            : []
+        );
+
+        setClimate(
+          Array.isArray(climateData)
+            ? climateData
+            : []
+        );
+
+      } catch (err) {
+
+        console.error(err);
+
+        setError(
+          err.message ||
+          'Unable to load forecast analytics.'
+        );
+
+        setForecast([]);
+        setClimate([]);
+
+      } finally {
+
+        setLoading(false);
+
+      }
+
+    }
+
+    loadForecastData();
+
+  }, [selectedRegionId]);
+
+
+  /* =======================================================
+     SELECTED REGION
+  ======================================================= */
+
+  const region = useMemo(() => {
+
+    return (
+      regions.find(
+        (item) =>
+          item.region_id === selectedRegionId
+      ) || {
+        region_id: selectedRegionId,
+        region_name: 'Selected Region',
+      }
+    );
+
+  }, [regions, selectedRegionId]);
+
+
+  const regionName =
+    region.region_name ||
+    region.name ||
+    'Selected Region';
+
+
+  /* =======================================================
+     LIVE FORECAST SERIES
+  ======================================================= */
+
+  const forecastSeries = useMemo(() => {
+
+    return forecast.map((row) => ({
+
+      date: formatDate(row.date),
+
+      rawDate: row.date,
+
+      forecast:
+        numberOrNull(
+          row.predicted_rainfall_mm
+        ) ?? 0,
+
+      normal:
+        numberOrNull(
+          row.normal_rainfall_mm
+        ) ?? 0,
+
+      historical: null,
+
+    }));
+
+  }, [forecast]);
+
+
+  /* =======================================================
+     RECENT OBSERVED SERIES
+  ======================================================= */
+
+  const historicalSeries = useMemo(() => {
+
+    const recent = climate.slice(-30);
+
+    return recent.map((row) => ({
+
+      date: formatDate(row.date),
+
+      rawDate: row.date,
+
+      historical:
+        numberOrNull(row.rainfall_mm) ?? 0,
+
+      normal:
+        numberOrNull(
+          row.normal_rainfall_mm
+        ) ?? 0,
+
+      forecast: null,
+
+    }));
+
+  }, [climate]);
+
+
+  /* =======================================================
+     MAIN RAINFALL CHART
+  ======================================================= */
+
+  const rainfallData = useMemo(() => {
+
+    if (
+      selectedHorizon ===
+      'historical_baseline'
+    ) {
+      return historicalSeries;
+    }
+
+    if (
+      selectedHorizon ===
+      'climatic_30yr'
+    ) {
+      return forecastSeries.map((item) => ({
         ...item,
-        historical: null,
         forecast: null,
+        historical: null,
       }));
     }
 
-    return rainfallSeries;
+    return [
+      ...historicalSeries,
+      ...forecastSeries,
+    ];
 
   }, [
-    rainfallSeries,
+    historicalSeries,
+    forecastSeries,
     selectedHorizon,
   ]);
 
+
+  /* =======================================================
+     TEMPERATURE SERIES
+  ======================================================= */
 
   const temperatureData = useMemo(() => {
 
-    if (selectedHorizon === 'historical_baseline') {
-      return temperatureSeries.filter(
-        (item) => item.historical !== null
-      );
-    }
+    const recentTemperature =
+      climate.slice(-30).map((row) => ({
+        date: formatDate(row.date),
 
-    if (selectedHorizon === 'climatic_30yr') {
-      return temperatureSeries.map((item) => ({
-        ...item,
-        historical: null,
+        rawDate: row.date,
+
+        historical:
+          numberOrNull(
+            row.temperature_c
+          ) ?? 0,
+
         forecast: null,
+
+        normal: null,
       }));
+
+
+    const forecastTemperature =
+      forecast.map((row) => ({
+        date: formatDate(row.date),
+
+        rawDate: row.date,
+
+        historical: null,
+
+        forecast:
+          numberOrNull(
+            row.temperature_c
+          ) ?? 0,
+
+        normal: null,
+      }));
+
+
+    if (
+      selectedHorizon ===
+      'historical_baseline'
+    ) {
+      return recentTemperature;
     }
 
-    return temperatureSeries;
 
-  }, [
-    temperatureSeries,
-    selectedHorizon,
-  ]);
-
-
-  const anomalyData = useMemo(() => {
-
-    if (selectedHorizon === 'historical_baseline') {
-      return anomalySeries.filter(
-        (item) => !item.date.includes('(F)')
-      );
-    }
-
-    if (selectedHorizon === 'climatic_30yr') {
+    if (
+      selectedHorizon ===
+      'climatic_30yr'
+    ) {
       return [];
     }
 
-    return anomalySeries;
+
+    return [
+      ...recentTemperature,
+      ...forecastTemperature,
+    ];
 
   }, [
-    anomalySeries,
+    climate,
+    forecast,
     selectedHorizon,
   ]);
 
 
-  const periodLabel =
-    selectedHorizon === '6m'
-      ? '6-Month Forecast'
-      : selectedHorizon === 'historical_baseline'
-        ? 'Historical 12-Month Cycle'
-        : 'Climatological Baseline';
+  /* =======================================================
+     RAINFALL ANOMALY
+  ======================================================= */
 
+  const anomalyData = useMemo(() => {
+
+    if (
+      selectedHorizon ===
+      'climatic_30yr'
+    ) {
+      return [];
+    }
+
+
+    const observed = climate
+      .slice(-30)
+      .map((row) => ({
+        date: formatDate(row.date),
+
+        rawDate: row.date,
+
+        anomaly:
+          numberOrNull(
+            row.rainfall_anomaly_pct
+          ) ?? 0,
+      }));
+
+
+    const projected = forecast.map((row) => ({
+      date: formatDate(row.date),
+
+      rawDate: row.date,
+
+      anomaly:
+        numberOrNull(
+          row.rainfall_anomaly_pct
+        ) ?? 0,
+    }));
+
+
+    if (
+      selectedHorizon ===
+      'historical_baseline'
+    ) {
+      return observed;
+    }
+
+
+    return [
+      ...observed,
+      ...projected,
+    ];
+
+  }, [
+    climate,
+    forecast,
+    selectedHorizon,
+  ]);
+
+
+  /* =======================================================
+     KPI VALUES
+  ======================================================= */
+
+  const forecastRainfall = useMemo(() => {
+
+    return average(
+      forecast.map((row) =>
+        numberOrNull(
+          row.predicted_rainfall_mm
+        )
+      )
+    );
+
+  }, [forecast]);
+
+
+  const normalRainfall = useMemo(() => {
+
+    return average(
+      forecast.map((row) =>
+        numberOrNull(
+          row.normal_rainfall_mm
+        )
+      )
+    );
+
+  }, [forecast]);
+
+
+  const rainfallAnomaly = useMemo(() => {
+
+    return average(
+      forecast.map((row) =>
+        numberOrNull(
+          row.rainfall_anomaly_pct
+        )
+      )
+    );
+
+  }, [forecast]);
+
+
+  const rainfallAnomalyMm = useMemo(() => {
+
+    return average(
+      forecast.map((row) =>
+        numberOrNull(
+          row.rainfall_anomaly_mm
+        )
+      )
+    );
+
+  }, [forecast]);
+
+
+  const meanTemperature = useMemo(() => {
+
+    return average(
+      forecast.map((row) =>
+        numberOrNull(
+          row.temperature_c
+        )
+      )
+    );
+
+  }, [forecast]);
+
+
+  const recentMeanTemperature = useMemo(() => {
+
+    return average(
+      climate
+        .slice(-30)
+        .map((row) =>
+          numberOrNull(
+            row.temperature_c
+          )
+        )
+    );
+
+  }, [climate]);
+
+
+  const temperatureAnomaly = useMemo(() => {
+
+    if (
+      meanTemperature === null ||
+      recentMeanTemperature === null
+    ) {
+      return null;
+    }
+
+    return (
+      meanTemperature -
+      recentMeanTemperature
+    );
+
+  }, [
+    meanTemperature,
+    recentMeanTemperature,
+  ]);
+
+
+  const meanSpi = useMemo(() => {
+
+    return average(
+      forecast.map((row) =>
+        numberOrNull(row.spi_3)
+      )
+    );
+
+  }, [forecast]);
+
+
+  const latestRisk = useMemo(() => {
+
+    if (!forecast.length) {
+      return 'Unavailable';
+    }
+
+    return (
+      forecast[forecast.length - 1]
+        ?.drought_risk ||
+      'Unavailable'
+    );
+
+  }, [forecast]);
+
+
+  /* =======================================================
+     DATA STATUS
+  ======================================================= */
+
+  const dataStatus = useMemo(() => {
+
+    const liveRow =
+      forecast.find(
+        (row) =>
+          row.data_status ===
+          'live_forecast'
+      );
+
+    if (liveRow) {
+      return {
+        label: 'LIVE WEATHER DATA',
+        detail: 'Open-Meteo forecast',
+        live: true,
+      };
+    }
+
+    const fallbackRow =
+      forecast.find(
+        (row) =>
+          row.data_status ===
+          'fallback_simulation'
+      );
+
+    if (fallbackRow) {
+      return {
+        label: 'FALLBACK DATA',
+        detail: 'Live weather unavailable',
+        live: false,
+      };
+    }
+
+    return {
+      label: 'DATA UNAVAILABLE',
+      detail: 'No forecast records',
+      live: false,
+    };
+
+  }, [forecast]);
+
+
+  /* =======================================================
+     PERIOD LABEL
+  ======================================================= */
+
+  const periodLabel =
+    selectedHorizon ===
+    '6m'
+      ? 'Available live forecast'
+      : selectedHorizon ===
+        'historical_baseline'
+        ? 'Recent observed conditions'
+        : 'Regional baseline reference';
+
+
+  /* =======================================================
+     LOADING STATE
+  ======================================================= */
+
+  if (loading && !forecast.length) {
+
+    return (
+      <div className="simple-forecast-page">
+
+        <RainAtmosphere />
+
+        <div className="simple-forecast-content">
+
+          <div className="forecast-loading-state">
+
+            <RefreshCw
+              size={28}
+              className="forecast-loading-icon"
+            />
+
+            <div>
+              <span>
+                FORECAST ANALYTICS
+              </span>
+
+              <h2>
+                Loading live climate forecast
+              </h2>
+
+              <p>
+                Reading regional weather and
+                rainfall conditions...
+              </p>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+    );
+  }
+
+
+  /* =======================================================
+     ERROR STATE
+  ======================================================= */
+
+  if (error && !forecast.length) {
+
+    return (
+      <div className="simple-forecast-page">
+
+        <RainAtmosphere />
+
+        <div className="simple-forecast-content">
+
+          <div className="forecast-error-state">
+
+            <AlertTriangle size={30} />
+
+            <div>
+
+              <span>
+                FORECAST DATA
+              </span>
+
+              <h2>
+                Unable to load forecast analytics
+              </h2>
+
+              <p>
+                {error}
+              </p>
+
+              <button
+                type="button"
+                onClick={() =>
+                  window.location.reload()
+                }
+              >
+                Try again
+              </button>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+    );
+  }
+
+
+  /* =======================================================
+     PAGE
+  ======================================================= */
 
   return (
     <div className="simple-forecast-page">
@@ -216,6 +814,7 @@ export default function ForecastAnalytics() {
 
 
       <div className="simple-forecast-content">
+
 
         {/* =================================================
             HEADER
@@ -226,19 +825,27 @@ export default function ForecastAnalytics() {
           <div>
 
             <div className="forecast-eyebrow">
+
               <Activity size={14} />
+
               FORECAST ANALYTICS
+
             </div>
 
+
             <h1>
+
               Climate Forecast
+
               <span>
                 Rainfall & temperature outlook
               </span>
+
             </h1>
 
+
             <p>
-              {region.name}
+              {regionName}
             </p>
 
           </div>
@@ -246,14 +853,24 @@ export default function ForecastAnalytics() {
 
           <div className="forecast-header-state">
 
-            <span />
+            <span
+              className={
+                dataStatus.live
+                  ? 'forecast-live-dot'
+                  : 'forecast-fallback-dot'
+              }
+            />
 
             <div>
-              <strong>LIVE ANALYSIS</strong>
+
+              <strong>
+                {dataStatus.label}
+              </strong>
 
               <small>
-                {periodLabel}
+                {dataStatus.detail}
               </small>
+
             </div>
 
           </div>
@@ -274,8 +891,12 @@ export default function ForecastAnalytics() {
             </span>
 
             <RegionSelector
-              selectedRegionId={selectedRegionId}
-              onSelectRegion={setSelectedRegionId}
+              selectedRegionId={
+                selectedRegionId
+              }
+              onSelectRegion={
+                setSelectedRegionId
+              }
             />
 
           </div>
@@ -288,8 +909,12 @@ export default function ForecastAnalytics() {
             </span>
 
             <PeriodSelector
-              selectedPeriodId={selectedHorizon}
-              onSelectPeriod={setSelectedHorizon}
+              selectedPeriodId={
+                selectedHorizon
+              }
+              onSelectPeriod={
+                setSelectedHorizon
+              }
             />
 
           </div>
@@ -306,32 +931,63 @@ export default function ForecastAnalytics() {
           <ForecastCard
             icon={CloudRain}
             label="FORECAST RAINFALL"
-            value={`${region.forecastRainfall} mm`}
-            detail={`Baseline ${region.baselineRainfall} mm`}
+            value={
+              forecastRainfall === null
+                ? '—'
+                : `${forecastRainfall.toFixed(1)} mm`
+            }
+            detail={
+              normalRainfall === null
+                ? 'Live forecast period'
+                : `Regional baseline ${normalRainfall.toFixed(1)} mm`
+            }
             type="rain"
           />
+
 
           <ForecastCard
             icon={Droplets}
             label="RAINFALL ANOMALY"
-            value={`${region.rainfallAnomaly}%`}
-            detail={`${region.rainfallAnomalyMm} mm from normal`}
+            value={
+              rainfallAnomaly === null
+                ? '—'
+                : `${rainfallAnomaly >= 0 ? '+' : ''}${rainfallAnomaly.toFixed(1)}%`
+            }
+            detail={
+              rainfallAnomalyMm === null
+                ? 'Forecast departure'
+                : `${rainfallAnomalyMm >= 0 ? '+' : ''}${rainfallAnomalyMm.toFixed(1)} mm from baseline`
+            }
             type="water"
           />
+
 
           <ForecastCard
             icon={Thermometer}
             label="TEMPERATURE"
-            value={`+${region.temperatureAnomaly}°C`}
-            detail={`Mean ${region.meanTemperature}°C`}
+            value={
+              temperatureAnomaly === null
+                ? '—'
+                : `${temperatureAnomaly >= 0 ? '+' : ''}${temperatureAnomaly.toFixed(1)}°C`
+            }
+            detail={
+              meanTemperature === null
+                ? 'Forecast temperature'
+                : `Mean ${meanTemperature.toFixed(1)}°C`
+            }
             type="heat"
           />
+
 
           <ForecastCard
             icon={AlertTriangle}
             label="DROUGHT INDEX"
-            value={region.spi.toFixed(2)}
-            detail={region.droughtCategory}
+            value={
+              meanSpi === null
+                ? '—'
+                : meanSpi.toFixed(2)
+            }
+            detail={latestRisk}
             type="danger"
           />
 
@@ -367,12 +1023,58 @@ export default function ForecastAnalytics() {
           </div>
 
 
-          <RainfallForecastChart
-            data={rainfallData}
-            title=""
-            subtitle=""
-            height={390}
-          />
+          {selectedHorizon ===
+          'climatic_30yr' ? (
+
+            <div className="baseline-message">
+
+              <div>
+                <CloudRain size={28} />
+              </div>
+
+              <strong>
+                Regional baseline reference
+              </strong>
+
+              <span>
+                The current live API provides a
+                regional rainfall baseline rather
+                than a month-by-month 30-year
+                climatology series.
+              </span>
+
+            </div>
+
+          ) : rainfallData.length ? (
+
+            <RainfallForecastChart
+              data={rainfallData}
+              title=""
+              subtitle=""
+              height={390}
+            />
+
+          ) : (
+
+            <div className="baseline-message">
+
+              <div>
+                <CloudRain size={28} />
+              </div>
+
+              <strong>
+                Forecast data unavailable
+              </strong>
+
+              <span>
+                No rainfall observations or
+                forecast records are currently
+                available for this region.
+              </span>
+
+            </div>
+
+          )}
 
         </section>
 
@@ -382,6 +1084,9 @@ export default function ForecastAnalytics() {
         ================================================= */}
 
         <section className="simple-chart-grid">
+
+
+          {/* TEMPERATURE */}
 
           <div className="simple-chart-card">
 
@@ -404,15 +1109,40 @@ export default function ForecastAnalytics() {
             </div>
 
 
-            <TemperatureTrendChart
-              data={temperatureData}
-              title=""
-              subtitle=""
-              height={300}
-            />
+            {temperatureData.length ? (
+
+              <TemperatureTrendChart
+                data={temperatureData}
+                title=""
+                subtitle=""
+                height={300}
+              />
+
+            ) : (
+
+              <div className="baseline-message">
+
+                <div>
+                  <Thermometer size={28} />
+                </div>
+
+                <strong>
+                  Temperature reference
+                </strong>
+
+                <span>
+                  No temperature series is
+                  available for this view.
+                </span>
+
+              </div>
+
+            )}
 
           </div>
 
+
+          {/* RAINFALL ANOMALY */}
 
           <div className="simple-chart-card">
 
@@ -435,18 +1165,21 @@ export default function ForecastAnalytics() {
             </div>
 
 
-            {anomalyData.length > 0 ? (
+            {anomalyData.length ? (
+
               <RainfallAnomalyChart
                 data={anomalyData}
                 title=""
                 subtitle=""
                 height={300}
               />
+
             ) : (
+
               <div className="baseline-message">
 
                 <div>
-                  <CloudRain size={28} />
+                  <Droplets size={28} />
                 </div>
 
                 <strong>
@@ -454,44 +1187,19 @@ export default function ForecastAnalytics() {
                 </strong>
 
                 <span>
-                  Anomaly data is not applicable to
-                  the climatological baseline view.
+                  Anomaly data is not applicable
+                  to the regional baseline view.
                 </span>
 
               </div>
+
             )}
 
           </div>
 
-        </section>
-
-
-        {/* =================================================
-            SMALL INSIGHT
-        ================================================= */}
-
-        <section className="forecast-insight">
-
-          <div className="forecast-insight-icon">
-            <AlertTriangle size={21} />
-          </div>
-
-          <div>
-
-            <span>
-              CLIMATE SIGNAL
-            </span>
-
-            <p>
-              {region.forecastRainfall < region.baselineRainfall
-                ? `Forecast rainfall is ${Math.abs(region.rainfallAnomaly)}% below the regional baseline for ${region.name}.`
-                : `Forecast rainfall is tracking near the regional baseline for ${region.name}.`
-              }
-            </p>
-
-          </div>
 
         </section>
+
 
       </div>
 
